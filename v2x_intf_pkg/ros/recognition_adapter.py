@@ -2,7 +2,7 @@
 
 import datetime
 
-from v2x_intf_msg.msg import Object, Recognition
+from v2x_intf_msg.msg import Object, Recognition, RecognitionEx
 
 from v2x_core.protocol import DetectedObjectData, RecognitionData
 
@@ -11,6 +11,20 @@ def recognition_from_ros(message: Recognition) -> RecognitionData:
     """Convert a ROS Recognition message to the core dataclass."""
     if not isinstance(message, Recognition):
         raise TypeError("message must be Recognition")
+    return _recognition_fields(message)
+
+
+def recognition_ex_from_ros(message: RecognitionEx) -> RecognitionData:
+    """Convert a ROS RecognitionEx message (with vehicle_heading)."""
+    if not isinstance(message, RecognitionEx):
+        raise TypeError("message must be RecognitionEx")
+    data = _recognition_fields(message)
+    if message.vehicle_heading >= 0:
+        data.heading = message.vehicle_heading
+    return data
+
+
+def _recognition_fields(message) -> RecognitionData:
     if len(message.vehicle_time) != 7:
         raise ValueError("vehicle_time must contain seven values")
     if len(message.vehicle_position) != 2:
@@ -41,6 +55,16 @@ def recognition_from_ros(message: Recognition) -> RecognitionData:
 
 def recognition_to_ros(message: RecognitionData) -> Recognition:
     """Convert the core dataclass to a ROS Recognition message."""
+    return Recognition(**_recognition_kwargs(message))
+
+
+def recognition_ex_to_ros(message: RecognitionData) -> RecognitionEx:
+    """Convert the core dataclass to a ROS RecognitionEx message."""
+    heading = -1.0 if message.heading is None else float(message.heading)
+    return RecognitionEx(vehicle_heading=heading, **_recognition_kwargs(message))
+
+
+def _recognition_kwargs(message: RecognitionData) -> dict:
     objects = [
         Object(
             detection_time=_datetime_values(item.detection_time),
@@ -52,7 +76,7 @@ def recognition_to_ros(message: RecognitionData) -> Recognition:
         )
         for item in message.objects
     ]
-    return Recognition(
+    return dict(
         vehicle_id=message.source_id,
         vehicle_time=_datetime_values(message.timestamp),
         vehicle_position=list(message.position),
