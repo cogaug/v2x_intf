@@ -7,6 +7,7 @@ Reusable, ROS-independent V2X protocol and transport library used by
 
 - `protocol/`: official SAE J3224/J2735 compilation and WAVE codecs
 - `transport/`: protocol-independent, nonblocking UDP I/O
+- `tools/`: offline analysis tools (field pcap extraction)
 
 The protocol layer uses pycrate to compile the official SAE ASN.1 module
 collection at application startup. No handwritten ASN.1 schema is used.
@@ -45,7 +46,7 @@ message = RecognitionData(
 asn1_directory = "/path/to/official/modules"
 codec = RecognitionCodec(asn1_directory=asn1_directory)
 frame = codec.encode(message)
-datagram = V2XMessage(asn1_directory).pack_ifm_message(frame)
+datagram = V2XMessage().pack_ifm_message(frame, "SensorDataSharingMessage")
 
 with UdpTransport("127.0.0.1", 1516, 0) as transport:
     transport.send(datagram)
@@ -56,6 +57,25 @@ Install the repository in a Python environment with:
 ```bash
 python3 -m pip install .
 ```
+
+## Extract SAE messages from a field capture
+
+Field captures (`logs/*.pcap`, UDP to port 9001) carry one radio frame per
+datagram: a 29-byte capture record header, an IEEE 1609.3 WSMP frame, IEEE
+1609.2 (unsecured or signed) data, the J2735 UPER MessageFrame and a 4-byte
+FCS. `protocol/wsmp.py` unwraps these layers (signatures are not verified)
+and `tools/pcap_extract.py` summarizes or dumps the decoded messages:
+
+```bash
+python3 -m v2x_core.tools.pcap_extract logs/20261201-1237.pcap --port 9001
+python3 -m v2x_core.tools.pcap_extract logs/20261201-1237.pcap --jsonl out.jsonl
+```
+
+`--no-decode` skips ASN.1 (WSMP/1609.2 only) and `--limit N` stops early.
+Message IDs missing from the ASN.1 table (e.g. 300 in the field capture) are
+reported with type `-` and written to JSONL as raw hex. Only classic pcap is
+supported; convert pcapng with `editcap -F pcap`. A full JSONL dump of a
+one-hour capture is several hundred MB.
 
 ## SAE J2735 ASN.1 files
 
@@ -75,8 +95,9 @@ The resulting layout should resemble:
 ```text
 v2x_core/
 |-- asn1/
-    |-- J2735ASN_202409/
-        |-- *.asn files
+    |-- J2735-MessageFrame-2024-rel-v1.1.1.asn
+    |-- J3224-SensorDataSharingMessage-2024-rel-v1.1.asn
+    |-- ... (all *.asn files directly under asn1/)
 ```
 
 Use the J2735 version expected by the protocol implementation. SAE files are
@@ -85,6 +106,7 @@ your intended use and redistribution before committing them to the repository.
 
 The codec finds the module collection in one of two ways, in this order:
 
-1. The `asn1_directory` argument passed to `RecognitionCodec` or `V2XMessage`.
+1. The `asn1_directory` argument passed to `RecognitionCodec`.
+   (`V2XMessage` does not use ASN.1.)
 2. `V2X_ASN1_DIR` from `v2x_core/config.py`, resolved relative to this
    package's own directory.
