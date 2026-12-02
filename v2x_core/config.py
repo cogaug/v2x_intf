@@ -2,7 +2,7 @@
 
 from pathlib import Path
 
-V2X_ASN1_DIR = "./asn1/J2735ASN_202409"
+V2X_ASN1_DIR = "./asn1"
 
 
 def default_asn1_dir() -> Path:

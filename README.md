@@ -16,6 +16,10 @@ UPER-encoded J3224 SDSM (J2735 message ID 41). The MessageFrame is wrapped in an
 IFM 0.7 envelope and sent over UDP. Incoming raw J2735 MessageFrames are decoded
 and published on `v2x/r_recognition`.
 
+ITT custom messages (DSRCmsgID 254, PSID `016792`) are carried as raw bytes in
+`std_msgs/UInt8MultiArray`: publish to `v2x/custom_msg` to send, and received
+ones are published on `v2x/r_custom_msg`. See `doc/ITT_CUSTOM_MESSAGE.md`.
+
 The ROS bridge has no knowledge of ASN.1 at all; `v2x_core` locates and
 compiles the official SAE ASN.1 module collection on its own.
 
