@@ -130,8 +130,10 @@ ITT_CUSTOM_MSG_IDS = [
 
 ITT_CUSTOM_MSG_ID = 254
 
-# IEEE 1609.3 (2020) 8.1.3: WSMP length field is 1 byte for payloads < 128
-# bytes and 2 bytes otherwise. Add 2 bytes for the DSRCmsgID.
+# UPER MessageFrame: 16 bits (extension bit + messageId), then the open-type
+# length determinant (X.691 11.9): 0xxxxxxx = 1 byte (< 128), 10xxxxxx xxxxxxxx
+# = 2 bytes (14-bit length). The form follows the content length, not the
+# frame length. Add 2 bytes for the DSRCmsgID.
 SHORT_FRAME_HEADER = 3
 LONG_FRAME_HEADER = 4
 MAX_MSG_SIZE = 16383
@@ -201,14 +203,16 @@ class V2XMessage:
 
     @staticmethod
     def is_valid_msg_size(msg_vec: bytes, start_index: int, entry: bytes) -> bool:
-        """Check the WSMP-style length field that follows the DSRCmsgID."""
-        if len(msg_vec) > 127:
-            msg_size = (msg_vec[2] & 0x7F) << 8 | msg_vec[3]
+        """Check the UPER length determinant that follows the DSRCmsgID."""
+        if len(msg_vec) < SHORT_FRAME_HEADER:
+            return False
+        prefix = msg_vec[2]
+        if prefix < 0x80:  # short form
+            return prefix == len(entry[start_index + SHORT_FRAME_HEADER:])
+        if prefix & 0xC0 == 0x80 and len(msg_vec) >= LONG_FRAME_HEADER:
+            msg_size = (prefix & 0x3F) << 8 | msg_vec[3]
             return msg_size == len(entry[start_index + LONG_FRAME_HEADER:])
-        if len(msg_vec) > 3:
-            msg_size = msg_vec[2]
-            return msg_size == len(entry[start_index + SHORT_FRAME_HEADER:])
-        return False
+        return False  # 11xxxxxx: fragmented (> 16K), not supported
 
     @staticmethod
     def is_valid_msg_assuming_bsm_psid(start_index, entry: bytes) -> bool:

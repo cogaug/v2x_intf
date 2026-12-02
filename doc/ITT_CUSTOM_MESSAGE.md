@@ -77,7 +77,7 @@ flowchart TD
     C -->|아니오| V{"check_validity?"}
     V -->|아니오| CB3["callback(None, None, 전체 datagram)"]
     V -->|예| SCAN["각 오프셋 i에서 2바이트를<br/>WAVE_MSG_IDS와 대조"]
-    SCAN --> SZ{"길이 필드 검증<br/>≤127: 1바이트 / >127: 2바이트(0x7FFF 마스크)"}
+    SCAN --> SZ{"길이 필드 검증<br/>첫 바이트 0xxxxxxx: 1바이트 / 10xxxxxx: 2바이트(0x3FFF)"}
     SZ -->|일치| CB2["callback(id, name, data[i:])"]
     SZ -->|불일치·미발견| CB3
 ```

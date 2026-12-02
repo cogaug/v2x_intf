@@ -52,6 +52,23 @@ def test_sae_long_frame_boundary():
     assert _receive(frame) == [(41, "SensorDataSharingMessage", frame)]
 
 
+@pytest.mark.parametrize("body_len", [125, 126, 127])
+def test_short_length_form_in_frame_over_127_bytes(body_len):
+    # Field SDSMs of 129-130 bytes: content < 128 keeps the 1-byte length.
+    frame = _short_frame(41, bytes(body_len))
+    assert _receive(frame) == [(41, "SensorDataSharingMessage", frame)]
+
+
+def test_long_length_form_for_content_of_128_bytes():
+    frame = _long_frame(41, bytes(128))
+    assert _receive(frame) == [(41, "SensorDataSharingMessage", frame)]
+
+
+def test_fragmented_length_prefix_is_rejected():
+    data = struct.pack(">HB", 41, 0xC1) + bytes(10)
+    assert _receive(data) == [(None, None, data)]
+
+
 def test_bad_length_is_reported_as_unknown():
     data = struct.pack(">HB", 41, 9) + b"abc"
     assert _receive(data) == [(None, None, data)]
