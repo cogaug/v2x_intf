@@ -2,7 +2,7 @@
 
 import datetime
 from dataclasses import dataclass
-from typing import List, Tuple
+from typing import List, Optional, Tuple
 
 from v2x_core.protocol.saej2735 import SaeJ2735Codec
 
@@ -30,6 +30,9 @@ class RecognitionData:
     timestamp: datetime.datetime
     position: Tuple[float, float]
     objects: List[DetectedObjectData]
+    # Sending vehicle heading in degrees (north 0, clockwise), None = n/a.
+    # Not part of SDSM; carried by the ITT RecognitionEx custom message.
+    heading: Optional[float] = None
 
 
 class RecognitionCodec:

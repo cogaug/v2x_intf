@@ -17,6 +17,7 @@ SAE J2735 메시지(SDSM 등) 외에, IT Telecom이 정의한 **비표준 커스
 | ROS 수신 토픽 | `v2x/r_custom_msg` (`std_msgs/UInt8MultiArray`, 발행) |
 
 본문 형식이 정해져 있지 않으므로 ROS 쪽에는 **원본 바이트 그대로** 전달합니다. 해석은 토픽을 쓰는 쪽의 몫입니다.
+단, §6의 **공통 헤더(msg_type)** 를 갖고 등록된 타입이면 브리지가 디코드해서 타입별 토픽으로 발행합니다.
 
 ## 2. 전체 블록도
 
@@ -134,7 +135,63 @@ ros2 topic pub --once /v2x/custom_msg std_msgs/msg/UInt8MultiArray "{data: [0, 2
 ros2 topic echo /v2x/r_custom_msg
 ```
 
-## 6. 변경 파일
+## 6. 타입 구분 커스텀 메시지 (공통 헤더 + msg_type)
+
+`ITTCustomMessage`(254, PSID `016792`)를 그대로 쓰면서 여러 종류의 메시지를 실어 나르기 위해, msg_id 바로 뒤에 2바이트 `msg_type`을 둡니다. 구현: `v2x_core/protocol/itt_custom.py`.
+
+| offset | 크기 | 필드 |
+|---|---|---|
+| 0 | 2 | msg_id = `254` (기존 수신 식별용, 변경 없음) |
+| 2 | 2 | `msg_type` — `0x0000` 예약(무효), `0x0001` RecognitionEx, 이후 순서대로 |
+| 4 | 1 | version (타입별, 1부터) |
+| 5 | 2 | body 길이 N — 데이터그램 나머지 길이와 **정확히 일치**해야 함 |
+| 7 | N | body (타입/버전별 형식) |
+
+모두 big-endian입니다.
+
+수신 처리 (`bridge_node._proc_itt_custom`):
+
+```
+msg_id 254
+ ├ 헤더 정상 + 등록된 msg_type → 해당 코덱 decode → 타입별 토픽 발행
+ ├ 헤더 불일치 / 미등록 msg_type → v2x/r_custom_msg (원본 바이트, 기존과 동일)
+ └ 등록 타입인데 body decode 실패 → 오류 로그 + v2x/r_custom_msg (원본 바이트)
+```
+
+§5의 lib 예시(`device_id`가 2~3바이트)는 version·길이 검사에서 걸러져 원본 경로로 갑니다.
+
+### 6.1 `0x0001` RecognitionEx (version 1)
+
+Recognition에 송신 차량의 진행 방향을 더한 메시지입니다.
+
+| body offset | 크기 | 필드 |
+|---|---|---|
+| 0 | 2 | `vehicle_heading` uint16, 0.0125° 단위, 0~28799, `28800` = 정보 없음 |
+| 2 | 나머지 | SDSM UPER `MessageFrame` (`RecognitionCodec.encode` 결과 그대로) |
+
+| 항목 | 값 |
+|---|---|
+| ROS 메시지 | `v2x_intf_msg/msg/RecognitionEx` (Recognition 필드 + `float32 vehicle_heading`, `vehicle_position` 다음) |
+| `vehicle_heading` 의미 | 도(°), 진북 0 기준 시계방향. 음수 = 정보 없음. 360 이상은 360으로 나눈 나머지 |
+| 송신 토픽 (구독) | `/v2v/recognition_ex` |
+| 수신 토픽 (발행) | `/v2v/r_recognition_ex` |
+
+받은 메시지 보기:
+
+```bash
+ros2 topic echo /v2v/r_recognition_ex
+```
+
+### 6.2 타입 추가 방법
+
+1. `v2x_intf_msg/msg/`에 ROS 메시지 추가 + `CMakeLists.txt` 등록
+2. `itt_custom.py`에 코덱 클래스 작성: `MSG_TYPE`, `VERSION`, `NAME`, `encode(data) -> body`, `decode(body, version) -> data`
+3. `recognition_adapter.py` 같은 ROS 변환 함수 작성
+4. `bridge_node.py` `__init__`에서 `self._add_itt_type(codec, RosType, 송신토픽, 수신토픽, from_ros, to_ros)` 한 줄 추가
+
+등록하지 않은 타입은 계속 `v2x/r_custom_msg`로 원본 전달되므로, 구버전 수신기도 데이터를 잃지 않습니다.
+
+## 7. 변경 파일
 
 | 파일 | 내용 |
 |---|---|
@@ -143,10 +200,17 @@ ros2 topic echo /v2x/r_custom_msg
 | `package.xml` | `std_msgs` exec_depend 추가 |
 | `test/test_v2xmsg_dispatch.py` | ASN.1 없이 도는 수신 식별/봉투 테스트 14개 (커스텀, 짧은/긴 프레임 경계, 길이 오류, 미지 ID 등) |
 | `README.md`, `v2x_core/README.md` | 토픽 안내, `V2XMessage()` 사용법 갱신 |
+| `v2x_core/protocol/itt_custom.py` (신규) | §6 공통 헤더 `pack_itt`/`parse_itt`, `encode_typed`/`decode_typed`, heading 변환, `RecognitionExCodec` |
+| `v2x_core/protocol/recognition.py` | `RecognitionData.heading: Optional[float] = None` (SDSM에는 실리지 않음) |
+| `v2x_intf_pkg/ros/recognition_adapter.py` | `recognition_ex_from_ros` / `recognition_ex_to_ros` |
+| `v2x_intf_pkg/ros/bridge_node.py` | `_add_itt_type` 등록 표, `/v2v/recognition_ex` 송신, `/v2v/r_recognition_ex` 발행 |
+| `v2x_intf_msg`: `msg/RecognitionEx.msg`, `CMakeLists.txt` | 신규 메시지 등록 |
+| `test/test_itt_custom.py` | 헤더/거부 사례, heading 경계, RecognitionEx 왕복, lib 예시가 원본 경로로 가는지 |
 
-## 7. 검증 상태
+## 8. 검증 상태
 
 - `pytest` (ROS 린트 3종 제외): **18 passed**. 신규 14개 + 기존 SDSM/Recognition/IFM 테스트 4개.
 - ASN.1: `v2x_core/asn1/`에 SAE J2735 2024 (J3224 SDSM 포함) 43개 파일. `.gitignore` 대상이라 커밋되지 않음. pycrate 컴파일 정상.
 - flake8 (max-line-length 99): 변경한 3개 파일 경고 0건.
 - **ROS 환경에서 실행은 미검증** (이 Mac에 rclpy 없음). WSL/ROS에서 `colcon build` 후 위 §5 명령으로 확인 필요.
+- §6 RecognitionEx: `pytest` (ROS 린트 3종 제외) **66 passed** (`test_itt_custom.py` 31개 포함). rclpy·메시지 클래스를 스텁으로 바꾼 브리지 점검에서 `/v2v/recognition_ex` 송신 → IFM(`ITTCustomMessage`, PSID `016792`) → 수신 → `/v2v/r_recognition_ex` 발행(heading 123.4625 유지, 정보 없음은 -1.0), lib 예시·미등록 타입·body 오류의 원본 전달 확인. 실제 ROS/`colcon build` 미검증.

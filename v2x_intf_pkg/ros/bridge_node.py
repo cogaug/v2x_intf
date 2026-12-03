@@ -2,12 +2,19 @@
 
 from rclpy.node import Node
 from std_msgs.msg import UInt8MultiArray
-from v2x_intf_msg.msg import Recognition
+from v2x_intf_msg.msg import Recognition, RecognitionEx
 
 from v2x_core.protocol import RecognitionCodec
+from v2x_core.protocol.itt_custom import (
+    RecognitionExCodec,
+    decode_typed,
+    encode_typed,
+)
 from v2x_core.protocol.v2xmsg import ITT_CUSTOM_MSG_ID, V2XMessage
 from v2x_core.transport import UdpTransport
 from v2x_intf_pkg.ros.recognition_adapter import (
+    recognition_ex_from_ros,
+    recognition_ex_to_ros,
     recognition_from_ros,
     recognition_to_ros,
 )
@@ -35,12 +42,55 @@ class V2XBridgeNode(Node):
         self._custom_subscription = self.create_subscription(
             UInt8MultiArray, "v2x/custom_msg", self._send_custom, 10
         )
+        # Typed ITTCustomMessages (msg_type in header bytes 2-3).
+        # Add a type with one _add_itt_type() call.
+        self._itt_codecs = {}  # msg_type -> codec
+        self._itt_outputs = {}  # msg_type -> (publisher, to_ros)
+        self._add_itt_type(
+            RecognitionExCodec(self._recog_codec), RecognitionEx,
+            "/v2v/recognition_ex", "/v2v/r_recognition_ex",
+            recognition_ex_from_ros, recognition_ex_to_ros,
+        )
         self._receive_timer = self.create_timer(0.01, self._receive_packets)
         self._transport.open()
         self.get_logger().info(
             f"V2X UDP bridge listening on {local_port}, "
             f"sending to {remote_host}:{remote_port}"
         )
+
+    def _add_itt_type(self, codec, ros_type, tx_topic, rx_topic,
+                      from_ros, to_ros) -> None:
+        publisher = self.create_publisher(ros_type, rx_topic, 10)
+        self._itt_codecs[codec.MSG_TYPE] = codec
+        self._itt_outputs[codec.MSG_TYPE] = (publisher, to_ros)
+        self.create_subscription(
+            ros_type, tx_topic,
+            lambda message: self._send_itt(codec, from_ros, message), 10,
+        )
+
+    def _send_itt(self, codec, from_ros, message) -> None:
+        try:
+            self._transport.send(self._v2xmsg.pack_ifm_message(
+                encode_typed(codec, from_ros(message)), "ITTCustomMessage"
+            ))
+        except (OSError, RuntimeError, TypeError, ValueError) as exc:
+            self.get_logger().error(f"Failed to send {codec.NAME}: {exc}")
+
+    def _proc_itt_custom(self, data: bytes) -> bool:
+        """Publish a registered typed message; False to pass it raw."""
+        try:
+            typed = decode_typed(data, self._itt_codecs)
+        except (RuntimeError, TypeError, ValueError) as exc:
+            self.get_logger().error(
+                f"Failed to decode typed ITTCustomMessage: {exc}"
+            )
+            return False
+        if typed is None:
+            return False
+        msg_type, value = typed
+        publisher, to_ros = self._itt_outputs[msg_type]
+        publisher.publish(to_ros(value))
+        return True
 
     def _send_recognition(self, message: Recognition) -> None:
         try:
@@ -78,6 +128,8 @@ class V2XBridgeNode(Node):
             )
             return
         elif msg_id == ITT_CUSTOM_MSG_ID:
+            if self._proc_itt_custom(data):
+                return
             custom_msg = UInt8MultiArray()
             custom_msg.data = list(data)
             self._custom_publisher.publish(custom_msg)
