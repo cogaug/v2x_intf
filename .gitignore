@@ -1,2 +1,2 @@
-v2x_core/asn1/*
+v2x_core/asn1/**/*.asn
 logs/*

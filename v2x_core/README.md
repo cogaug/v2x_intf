@@ -81,7 +81,8 @@ one-hour capture is several hundred MB.
 
 The `asn1/` directory is reserved for the official SAE J2735 ASN.1
 definitions used by pycrate. The licensed definitions are not included in
-this repository.
+this repository: git ignores the `.asn` files there and tracks only
+[`asn1/README.md`](asn1/README.md).
 
 ### Setup
 

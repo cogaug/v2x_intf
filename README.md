@@ -38,7 +38,7 @@ python3 -m pip install 'pycrate>=0.8'
 ```
 
 Copy the licensed SAE ASN.1 modules into `v2x_core/asn1/` first (they are not
-in git; see [`v2x_core/README.md`](v2x_core/README.md)). The build installs
+in git; see [`v2x_core/asn1/README.md`](v2x_core/asn1/README.md)). The build installs
 them together with `v2x_core/asn1_itt/ITT-V2V.asn`.
 
 From the workspace root (the directory containing `src`), install dependencies
