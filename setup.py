@@ -22,6 +22,7 @@ setup(
         'console_scripts': [
             'v2x_intf_node = v2x_intf_pkg.main:main',
             'v2x_msg_test = v2x_intf_pkg.V2XMsgTest:main',
+            'v2v_msg_test = v2x_intf_pkg.V2VMsgTest:main',
         ],
     },
 )
