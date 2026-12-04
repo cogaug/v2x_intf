@@ -1,0 +1,100 @@
+-- ITT V2V custom messages carried in ITTCustomMessage (msg_id 254).
+--
+-- Body of a typed ITT custom message (see doc/ITT_CUSTOM_MESSAGE.md):
+--   Situation    <- v2x_intf_msg/Situation
+-- Encoding: UPER.
+--
+-- Physical units come from the SAE J2735 Common module, which this module
+-- IMPORTS. The SAE modules are licensed and not in this repository: compile
+-- this file together with the SAE module collection (v2x_core/asn1/*.asn).
+--
+-- Fields marked "TBD" have no agreed meaning or range yet. They carry any
+-- int32 value (or a list of any length) until the specification fixes them.
+
+ITT-V2V DEFINITIONS AUTOMATIC TAGS ::=
+BEGIN
+
+IMPORTS
+  Latitude, Longitude, Heading, Speed, Acceleration, PathHistoryPoint
+FROM Common {joint-iso-itu-t (2) country (16) us (840) organization (1)
+  sae (114566) v2x-communications (1) technical-committees (1)
+  v2x-core (5) technical-reports (1) j2735 (2735) part-0 (0)
+  asn1-module (1) common (38) version-1 (1) version-minor-1 (1)};
+
+-- ---------------------------------------------------------------------
+-- Generic values (same range as ROS int32)
+-- ---------------------------------------------------------------------
+
+Int32 ::= INTEGER (-2147483648..2147483647)
+
+-- ROS int32 vehicle id, carried unchanged.
+VehicleID ::= Int32
+
+-- ROS int32[] vehicle_time. TBD: meaning (e.g. sec/nanosec) and length.
+VehicleTime ::= SEQUENCE OF Int32
+
+-- TBD: value sets of these enumerations.
+VehicleClass  ::= Int32
+VehicleState  ::= Int32
+ScenarioType  ::= Int32
+
+-- ---------------------------------------------------------------------
+-- Kinematics (SAE J2735 units)
+-- ---------------------------------------------------------------------
+
+-- Absolute position: 1/10 micro degree, SAE "unavailable" values apply.
+Position ::= SEQUENCE {
+  lat   Latitude,
+  long  Longitude
+}
+
+-- Acceleration: 0.01 m/s^2, 2001 = unavailable.
+AccelerationSet2 ::= SEQUENCE {
+  long  Acceleration,  -- along the vehicle heading
+  lat   Acceleration   -- right of the vehicle heading
+}
+
+-- One ROS Path (4 elements) = one SAE PathHistoryPoint:
+--   latOffset, lonOffset  OffsetLL-B18   (1/10 micro degree)
+--   elevationOffset       VertOffset-B12 (10 cm)
+--   timeOffset            TimeOffset     (10 ms)
+-- Offsets are relative to the position of the vehicle that owns the path.
+PathPoints ::= SEQUENCE (SIZE(0..20)) OF PathHistoryPoint
+
+-- ---------------------------------------------------------------------
+-- Situation
+-- ---------------------------------------------------------------------
+
+OtherVehicle ::= SEQUENCE {
+  id        VehicleID,
+  position  Position,
+  heading   Heading,           -- 0.0125 deg, 28800 = unavailable
+  speed     Speed,             -- 0.02 m/s, 8191 = unavailable
+  accel     AccelerationSet2,
+  state     VehicleState,
+  path      PathPoints,
+  ...
+}
+
+SituationScene ::= SEQUENCE {
+  scenarioType  ScenarioType,
+  targetPath    PathPoints,
+  ...
+}
+
+Situation ::= SEQUENCE {
+  id             VehicleID,
+  time           VehicleTime,
+  position       Position,
+  heading        Heading,
+  speed          Speed,
+  accel          AccelerationSet2,
+  vehicleClass   VehicleClass,
+  state          VehicleState,
+  path           PathPoints,
+  otherVehicles  SEQUENCE OF OtherVehicle,     -- TBD: maximum count
+  scenes         SEQUENCE OF SituationScene,   -- TBD: maximum count
+  ...
+}
+
+END
