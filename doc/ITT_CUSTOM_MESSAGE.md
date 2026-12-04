@@ -142,11 +142,7 @@ ros2 topic echo /v2x/r_custom_msg
 | offset | 크기 | 필드 |
 |---|---|---|
 | 0 | 2 | msg_id = `254` (기존 수신 식별용, 변경 없음) |
-<<<<<<< Updated upstream
-| 2 | 2 | `msg_type` — `0x0000` 예약(무효), `0x0001` RecognitionEx, 이후 순서대로 |
-=======
 | 2 | 2 | `msg_type` — `0x0000` 예약(무효), `0x0001` RecognitionEx, `0x0002` Situation, `0x0003` Negotiation, 이후 순서대로 |
->>>>>>> Stashed changes
 | 4 | 1 | version (타입별, 1부터) |
 | 5 | 2 | body 길이 N — 데이터그램 나머지 길이와 **정확히 일치**해야 함 |
 | 7 | N | body (타입/버전별 형식) |
@@ -186,9 +182,6 @@ Recognition에 송신 차량의 진행 방향을 더한 메시지입니다.
 ros2 topic echo /v2v/r_recognition_ex
 ```
 
-<<<<<<< Updated upstream
-### 6.2 타입 추가 방법
-=======
 ### 6.2 `0x0002` Situation (version 1)
 
 body 전체가 `v2x_core/asn1_itt/ITT-V2V.asn`의 `Situation` 타입 UPER 인코딩입니다. 이 모듈은 SAE J2735 `Common` 모듈에서 `Latitude`, `Longitude`, `Heading`, `Speed`, `Acceleration`을 IMPORTS 하므로 SAE 모듈(`v2x_core/asn1/*.asn`)과 함께 컴파일됩니다 (`saej2735._compile_official_modules`가 `asn1_itt/*.asn`을 같이 읽음). 구현: `v2x_core/protocol/situation.py`.
@@ -254,10 +247,9 @@ body 전체가 `ITT-V2V.asn`의 `Negotiation` 타입 UPER 인코딩입니다. ID
 | 2000 B 기준 최대 required_action | 9개 (1825 B) | 19개 | 36개 | 127개 (800 B) |
 
 ### 6.4 타입 추가 방법
->>>>>>> Stashed changes
 
 1. `v2x_intf_msg/msg/`에 ROS 메시지 추가 + `CMakeLists.txt` 등록
-2. `itt_custom.py`에 코덱 클래스 작성: `MSG_TYPE`, `VERSION`, `NAME`, `encode(data) -> body`, `decode(body, version) -> data`
+2. 코덱 클래스 작성 (`itt_custom.py` 또는 `situation.py`처럼 별도 모듈, ASN.1이면 `asn1_itt/`에 모듈 추가): `MSG_TYPE`, `VERSION`, `NAME`, `encode(data) -> body`, `decode(body, version) -> data`
 3. `recognition_adapter.py` 같은 ROS 변환 함수 작성
 4. `bridge_node.py` `__init__`에서 `self._add_itt_type(codec, RosType, 송신토픽, 수신토픽, from_ros, to_ros)` 한 줄 추가
 
@@ -278,8 +270,6 @@ body 전체가 `ITT-V2V.asn`의 `Negotiation` 타입 UPER 인코딩입니다. ID
 | `v2x_intf_pkg/ros/bridge_node.py` | `_add_itt_type` 등록 표, `/v2v/recognition_ex` 송신, `/v2v/r_recognition_ex` 발행 |
 | `v2x_intf_msg`: `msg/RecognitionEx.msg`, `CMakeLists.txt` | 신규 메시지 등록 |
 | `test/test_itt_custom.py` | 헤더/거부 사례, heading 경계, RecognitionEx 왕복, lib 예시가 원본 경로로 가는지 |
-<<<<<<< Updated upstream
-=======
 | `v2x_core/asn1_itt/ITT-V2V.asn` (신규) | §6.2 Situation ASN.1 모듈 (SAE Common IMPORTS) |
 | `v2x_core/protocol/saej2735.py` | `asn1_itt/*.asn`을 SAE 모듈과 함께 컴파일, `encode_type`/`decode_type` |
 | `v2x_core/protocol/situation.py` (신규) | Situation 데이터 클래스, 단위 변환, `SituationCodec` (`MSG_TYPE_SITUATION` = 0x0002) |
@@ -291,7 +281,6 @@ body 전체가 `ITT-V2V.asn`의 `Negotiation` 타입 UPER 인코딩입니다. ID
 | `v2x_intf_pkg/ros/bridge_node.py` | `/v2v/negotiation` 송신, `/v2v/r_negotiation` 발행 |
 | `test/test_negotiation.py` (신규) | 왕복, 정보 없음, 127개, 범위 거부, 크기 |
 | `test/test_situation.py` (신규) | 왕복, 정보 없음, 양자화, 단위 경계, 크기, 거부 사례 |
->>>>>>> Stashed changes
 
 ## 8. 검증 상태
 
@@ -300,8 +289,5 @@ body 전체가 `ITT-V2V.asn`의 `Negotiation` 타입 UPER 인코딩입니다. ID
 - flake8 (max-line-length 99): 변경한 3개 파일 경고 0건.
 - **ROS 환경에서 실행은 미검증** (이 Mac에 rclpy 없음). WSL/ROS에서 `colcon build` 후 위 §5 명령으로 확인 필요.
 - §6 RecognitionEx: `pytest` (ROS 린트 3종 제외) **66 passed** (`test_itt_custom.py` 31개 포함). rclpy·메시지 클래스를 스텁으로 바꾼 브리지 점검에서 `/v2v/recognition_ex` 송신 → IFM(`ITTCustomMessage`, PSID `016792`) → 수신 → `/v2v/r_recognition_ex` 발행(heading 123.4625 유지, 정보 없음은 -1.0), lib 예시·미등록 타입·body 오류의 원본 전달 확인. 실제 ROS/`colcon build` 미검증.
-<<<<<<< Updated upstream
-=======
 - §6.2 Situation: `pytest` (ROS 린트 3종 제외) **100 passed** (`test_situation.py` 34개 포함). 스텁 브리지 점검에서 `/v2v/situation` 송신 → IFM → 수신 → `/v2v/r_situation` 발행(값·정보 없음 -1.0/NaN 유지), Path 원소 3개는 송신 오류 로그 확인. 실제 ROS/`colcon build` 미검증.
 - §6.3 Negotiation: `pytest` (ROS 린트 3종 제외) **113 passed** (`test_negotiation.py` 13개 포함). 스텁 브리지 점검에서 `/v2v/negotiation` 송신 → IFM(msg_type `0x0003`) → 수신 → `/v2v/r_negotiation` 발행(값·`required_path_time` 정보 없음 -1.0 유지), `required_state` 8은 송신 오류 로그 확인. 같은 점검에서 Situation도 최신 범위(id 127, state/class 7, scenario 65535, 경로 20점)로 다시 확인. 실제 ROS/`colcon build`·OBU 송수신 미검증.
->>>>>>> Stashed changes

@@ -2,7 +2,6 @@
 --
 -- Body of a typed ITT custom message (see doc/ITT_CUSTOM_MESSAGE.md):
 --   Situation    <- v2x_intf_msg/Situation
---   Negotiation  <- v2x_intf_msg/Negotiation
 -- Encoding: UPER.
 --
 -- Physical units come from the SAE J2735 Common module, which this module
@@ -32,7 +31,6 @@ VehicleID     ::= INTEGER (0..127)
 VehicleClass  ::= INTEGER (0..7)
 VehicleState  ::= INTEGER (0..7)
 ScenarioType  ::= INTEGER (0..65535)
-CurrentSituation ::= INTEGER (0..65535)
 
 -- ROS int32[] vehicle_time. TBD: meaning (e.g. sec/nanosec) and length.
 VehicleTime ::= SEQUENCE OF Int32
@@ -102,26 +100,6 @@ Situation ::= SEQUENCE {
   path           PathPoints,
   otherVehicles  SEQUENCE (SIZE(0..127)) OF OtherVehicle,
   scenes         SEQUENCE OF SituationScene,   -- TBD: maximum count
-  ...
-}
-
--- ---------------------------------------------------------------------
--- Negotiation
--- ---------------------------------------------------------------------
-
-Required ::= SEQUENCE {
-  currentSituation  CurrentSituation,
-  id                VehicleID,
-  requiredState     VehicleState,
-  targetPath        PathPoints,
-  pathTime          PathTime,       -- 0.01 s, 65535 = unavailable
-  ...
-}
-
-Negotiation ::= SEQUENCE {
-  id              VehicleID,
-  time            VehicleTime,
-  requiredAction  SEQUENCE (SIZE(0..127)) OF Required,
   ...
 }
 
