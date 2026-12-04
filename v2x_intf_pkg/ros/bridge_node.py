@@ -2,7 +2,7 @@
 
 from rclpy.node import Node
 from std_msgs.msg import UInt8MultiArray
-from v2x_intf_msg.msg import Recognition, RecognitionEx
+from v2x_intf_msg.msg import Recognition, RecognitionEx, Situation
 
 from v2x_core.protocol import RecognitionCodec
 from v2x_core.protocol.itt_custom import (
@@ -10,6 +10,7 @@ from v2x_core.protocol.itt_custom import (
     decode_typed,
     encode_typed,
 )
+from v2x_core.protocol.situation import SituationCodec
 from v2x_core.protocol.v2xmsg import ITT_CUSTOM_MSG_ID, V2XMessage
 from v2x_core.transport import UdpTransport
 from v2x_intf_pkg.ros.recognition_adapter import (
@@ -17,6 +18,10 @@ from v2x_intf_pkg.ros.recognition_adapter import (
     recognition_ex_to_ros,
     recognition_from_ros,
     recognition_to_ros,
+)
+from v2x_intf_pkg.ros.situation_adapter import (
+    situation_from_ros,
+    situation_to_ros,
 )
 
 
@@ -50,6 +55,11 @@ class V2XBridgeNode(Node):
             RecognitionExCodec(self._recog_codec), RecognitionEx,
             "/v2v/recognition_ex", "/v2v/r_recognition_ex",
             recognition_ex_from_ros, recognition_ex_to_ros,
+        )
+        self._add_itt_type(
+            SituationCodec(), Situation,
+            "/v2v/situation", "/v2v/r_situation",
+            situation_from_ros, situation_to_ros,
         )
         self._receive_timer = self.create_timer(0.01, self._receive_packets)
         self._transport.open()
