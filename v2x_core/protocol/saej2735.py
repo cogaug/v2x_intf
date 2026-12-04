@@ -1,4 +1,8 @@
-"""J3224 SDSM codec compiled from the official SAE ASN.1 modules."""
+"""J3224 SDSM codec compiled from the official SAE ASN.1 modules.
+
+The ITT custom modules (v2x_core/asn1_itt, in this repository) import SAE
+types and are compiled together with the SAE collection.
+"""
 
 import copy
 import hashlib
@@ -18,6 +22,7 @@ from v2x_core.config import default_asn1_dir
 
 SDSM_MESSAGE_ID = 41
 _MODULE_DIRECTORY = "V2X ASN.1 Module Collection 2024"
+ITT_ASN1_DIRECTORY = Path(__file__).resolve().parent.parent / "asn1_itt"
 _compile_lock = threading.Lock()
 _runtime_lock = threading.RLock()
 
@@ -72,6 +77,32 @@ class SaeJ2735Codec:
             raise ValueError(f"message ID 41 resolved to unexpected type {type_name}")
         return value
 
+    def encode_type(self, module: str, name: str, value) -> bytes:
+        """UPER-encode a value of a compiled type, e.g. ("ITT_V2V", ...)."""
+        asn_type = self._asn_type(module, name)
+        with _runtime_lock:
+            try:
+                asn_type.set_val(value)
+                return asn_type.to_uper()
+            except Exception as exc:
+                raise SaeAsn1Error(f"failed to encode {name}: {exc}") from exc
+
+    def decode_type(self, module: str, name: str, data: bytes):
+        """UPER-decode data as a compiled type and return its value."""
+        asn_type = self._asn_type(module, name)
+        with _runtime_lock:
+            try:
+                asn_type.from_uper(data)
+                return copy.deepcopy(asn_type.get_val())
+            except Exception as exc:
+                raise SaeAsn1Error(f"failed to decode {name}: {exc}") from exc
+
+    def _asn_type(self, module: str, name: str):
+        try:
+            return getattr(getattr(self._module, module), name)
+        except AttributeError as exc:
+            raise SaeAsn1Error(f"unknown ASN.1 type {module}.{name}") from exc
+
 
 def resolve_asn1_directory(directory=None) -> Path:
     """Find the directory containing the licensed official SAE modules."""
@@ -96,6 +127,7 @@ def _compile_official_modules(directory: str):
     paths = sorted(Path(directory).glob("*.asn"))
     if not paths:
         raise SaeAsn1Error(f"no ASN.1 files found in {directory}")
+    paths += sorted(ITT_ASN1_DIRECTORY.glob("*.asn"))
     texts = [_read_sae_source(path) for path in paths]
     digest = hashlib.sha256()
     for path, text in zip(paths, texts):

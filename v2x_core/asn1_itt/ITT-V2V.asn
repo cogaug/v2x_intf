@@ -15,28 +15,25 @@ ITT-V2V DEFINITIONS AUTOMATIC TAGS ::=
 BEGIN
 
 IMPORTS
-  Latitude, Longitude, Heading, Speed, Acceleration, PathHistoryPoint
+  Latitude, Longitude, Heading, Speed, Acceleration
 FROM Common {joint-iso-itu-t (2) country (16) us (840) organization (1)
   sae (114566) v2x-communications (1) technical-committees (1)
   v2x-core (5) technical-reports (1) j2735 (2735) part-0 (0)
   asn1-module (1) common (38) version-1 (1) version-minor-1 (1)};
 
 -- ---------------------------------------------------------------------
--- Generic values (same range as ROS int32)
+-- Identifiers and codes (ROS int32 fields with a fixed range)
 -- ---------------------------------------------------------------------
 
 Int32 ::= INTEGER (-2147483648..2147483647)
 
--- ROS int32 vehicle id, carried unchanged.
-VehicleID ::= Int32
+VehicleID     ::= INTEGER (0..127)
+VehicleClass  ::= INTEGER (0..7)
+VehicleState  ::= INTEGER (0..7)
+ScenarioType  ::= INTEGER (0..65535)
 
 -- ROS int32[] vehicle_time. TBD: meaning (e.g. sec/nanosec) and length.
 VehicleTime ::= SEQUENCE OF Int32
-
--- TBD: value sets of these enumerations.
-VehicleClass  ::= Int32
-VehicleState  ::= Int32
-ScenarioType  ::= Int32
 
 -- ---------------------------------------------------------------------
 -- Kinematics (SAE J2735 units)
@@ -54,12 +51,21 @@ AccelerationSet2 ::= SEQUENCE {
   lat   Acceleration   -- right of the vehicle heading
 }
 
--- One ROS Path (4 elements) = one SAE PathHistoryPoint:
---   latOffset, lonOffset  OffsetLL-B18   (1/10 micro degree)
---   elevationOffset       VertOffset-B12 (10 cm)
---   timeOffset            TimeOffset     (10 ms)
--- Offsets are relative to the position of the vehicle that owns the path.
-PathPoints ::= SEQUENCE (SIZE(0..20)) OF PathHistoryPoint
+-- Path point coordinate: 0.01 m, +-83.88 km.
+PathCoord ::= INTEGER (-8388608..8388607)
+
+-- Path point time: 0.01 s, 0..655.34 s, 65535 = unavailable.
+PathTime ::= INTEGER (0..65535)
+
+-- One ROS Path = [x, y, v, dt].
+PathPoint ::= SEQUENCE {
+  x   PathCoord,   -- m
+  y   PathCoord,   -- m
+  v   Speed,       -- 0.02 m/s, 8191 = unavailable
+  dt  PathTime     -- s
+}
+
+PathPoints ::= SEQUENCE (SIZE(0..20)) OF PathPoint
 
 -- ---------------------------------------------------------------------
 -- Situation
@@ -92,7 +98,7 @@ Situation ::= SEQUENCE {
   vehicleClass   VehicleClass,
   state          VehicleState,
   path           PathPoints,
-  otherVehicles  SEQUENCE OF OtherVehicle,     -- TBD: maximum count
+  otherVehicles  SEQUENCE (SIZE(0..127)) OF OtherVehicle,
   scenes         SEQUENCE OF SituationScene,   -- TBD: maximum count
   ...
 }
