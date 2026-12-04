@@ -1,8 +1,10 @@
-"""Send/receive test node for the Situation and Negotiation V2V topics.
+"""Send/receive test node for the RecognitionEx, Situation and Negotiation
+V2V topics.
 
-Publishes test messages to /v2v/situation and /v2v/negotiation, which
-v2x_intf_node sends over V2X, and subscribes to /v2v/r_situation and
-/v2v/r_negotiation, which it publishes for received messages.
+Publishes test messages to /v2v/recognition_ex, /v2v/situation and
+/v2v/negotiation, which v2x_intf_node sends over V2X, and subscribes to
+/v2v/r_recognition_ex, /v2v/r_situation and /v2v/r_negotiation, which it
+publishes for received messages.
 
 A received message whose vehicle_time matches one this node sent (loopback,
 or two OBUs with both nodes on one ROS domain) is compared field by field
@@ -14,26 +16,31 @@ differences, with the round-trip time.
     ros2 run v2x_intf_pkg v2v_msg_test --ros-args \
         -p period:=0.5 -p other_vehicles:=5 -p path_points:=20
 
-Parameters: period (s), send, vehicle_id, path_points (0-20),
-other_vehicles, scenes, required_actions.
+Parameters: period (s), send, vehicle_id, objects (RecognitionEx objects,
+1-256; 0 = do not send RecognitionEx), path_points (0-20), other_vehicles,
+scenes, required_actions.
 """
 
 import math
 import time
 from collections import OrderedDict
-from datetime import datetime
+from datetime import datetime, timedelta
 
 import rclpy
 from rclpy.node import Node
 from v2x_intf_msg.msg import (
     Negotiation,
+    Object,
     OtherVehicle,
     Path,
+    RecognitionEx,
     Required,
     Situation,
     SituationScene,
 )
 
+RECOGNITION_EX_TX = "/v2v/recognition_ex"
+RECOGNITION_EX_RX = "/v2v/r_recognition_ex"
 SITUATION_TX = "/v2v/situation"
 SITUATION_RX = "/v2v/r_situation"
 NEGOTIATION_TX = "/v2v/negotiation"
@@ -49,16 +56,20 @@ TOL_SPEED = 0.02  # m/s
 TOL_ACCEL = 0.01  # m/s^2
 TOL_PATH = 0.02  # x, y (0.01 m), v (0.02 m/s), dt (0.01 s)
 TOL_TIME = 0.01  # s
+TOL_OFFSET = 0.1  # m, RecognitionEx object position
+MAX_OBJECTS = 256
 
 
 class V2VMsgTest(Node):
-    """Publish test Situation/Negotiation and check the received ones."""
+    """Publish test V2V messages and check the received ones."""
 
     def __init__(self):
         super().__init__("v2v_msg_test")
         self._period = self.declare_parameter("period", 1.0).value
         self._send = self.declare_parameter("send", True).value
         self._vehicle_id = self.declare_parameter("vehicle_id", 1).value
+        self._objects = min(
+            self.declare_parameter("objects", 5).value, MAX_OBJECTS)
         self._path_points = self.declare_parameter("path_points", 20).value
         self._others = self.declare_parameter("other_vehicles", 2).value
         self._scenes = self.declare_parameter("scenes", 1).value
@@ -67,12 +78,20 @@ class V2VMsgTest(Node):
         self._count = 0
         # (topic, vehicle_time) -> (message, monotonic send time)
         self._sent = OrderedDict()
-        self._stats = {SITUATION_RX: [0, 0, 0], NEGOTIATION_RX: [0, 0, 0]}
+        self._stats = {RECOGNITION_EX_RX: [0, 0, 0],
+                       SITUATION_RX: [0, 0, 0], NEGOTIATION_RX: [0, 0, 0]}
 
+        self._pub_recognition_ex = self.create_publisher(
+            RecognitionEx, RECOGNITION_EX_TX, 10)
         self._pub_situation = self.create_publisher(
             Situation, SITUATION_TX, 10)
         self._pub_negotiation = self.create_publisher(
             Negotiation, NEGOTIATION_TX, 10)
+        self.create_subscription(
+            RecognitionEx, RECOGNITION_EX_RX,
+            lambda m: self._on_receive(
+                RECOGNITION_EX_RX, RECOGNITION_EX_TX, m,
+                _check_recognition_ex), 10)
         self.create_subscription(
             Situation, SITUATION_RX,
             lambda m: self._on_receive(
@@ -85,7 +104,8 @@ class V2VMsgTest(Node):
             self.create_timer(self._period, self._on_timer)
         self.get_logger().info(
             f"send={self._send} period={self._period}s "
-            f"vehicle_id={self._vehicle_id} path_points={self._path_points} "
+            f"vehicle_id={self._vehicle_id} objects={self._objects} "
+            f"path_points={self._path_points} "
             f"other_vehicles={self._others} scenes={self._scenes} "
             f"required_actions={self._actions}")
 
@@ -93,6 +113,11 @@ class V2VMsgTest(Node):
 
     def _on_timer(self):
         self._count += 1
+        if self._objects > 0:
+            recognition = make_recognition_ex(
+                self._count, self._vehicle_id, self._objects)
+            self._publish(
+                self._pub_recognition_ex, RECOGNITION_EX_TX, recognition)
         situation = make_situation(
             self._count, self._vehicle_id, self._path_points,
             self._others, self._scenes)
@@ -141,6 +166,41 @@ def now_time():
     now = datetime.now()
     return [now.year, now.month, now.day, now.hour, now.minute,
             now.second, now.microsecond]
+
+
+def make_recognition_ex(n, vehicle_id, objects):
+    """RecognitionEx with every field set; values change with counter n.
+
+    SDSM carries times in ms, with object times within 1.5 s of the
+    vehicle time, so the times are whole ms to come back unchanged.
+    """
+    now = datetime.now()
+    now = now.replace(microsecond=now.microsecond // 1000 * 1000)
+
+    def values(stamp):
+        return [stamp.year, stamp.month, stamp.day, stamp.hour,
+                stamp.minute, stamp.second, stamp.microsecond]
+
+    return RecognitionEx(
+        vehicle_id=vehicle_id,
+        vehicle_time=values(now),
+        vehicle_position=[BASE_POSITION[0] + 1e-5 * (n % 1000),
+                          BASE_POSITION[1] + 1e-5 * (n % 1000)],
+        vehicle_heading=(7.5 * n) % 360.0,
+        object_data=[
+            Object(
+                detection_time=values(
+                    now - timedelta(milliseconds=30 * (k % 50))),
+                object_position=[3.0 * k - 20.0 + 0.1 * (n % 10),
+                                 5.0 - 1.5 * k],
+                object_velocity=1.5 * (k % 20) + 0.02 * (n % 10),
+                object_heading=(15.0 * k + n) % 360.0,
+                object_class=k % 4,
+                recognition_accuracy=(n + k) % 102,
+            )
+            for k in range(objects)
+        ],
+    )
 
 
 def make_path(count, seed, speed):
@@ -209,6 +269,9 @@ def make_negotiation(n, vehicle_id, path_points, actions):
 # ------------------------------------------------------------- comparison
 
 def _summary(message):
+    if isinstance(message, RecognitionEx):
+        return (f"id={message.vehicle_id} "
+                f"objects={len(message.object_data)}")
     if isinstance(message, Situation):
         return (f"id={message.vehicle_id} "
                 f"path={len(message.vehicle_path)} "
@@ -286,6 +349,30 @@ def _check_situation(errors, sent, received):
                b.scenario_type)
         _check_path(errors, name + "target_path", a.vehicle_taget_path,
                     b.vehicle_taget_path)
+
+
+def _check_recognition_ex(errors, sent, received):
+    _check(errors, "vehicle_id", sent.vehicle_id, received.vehicle_id)
+    _check(errors, "vehicle_time", sent.vehicle_time, received.vehicle_time)
+    _check(errors, "vehicle_position", sent.vehicle_position,
+           received.vehicle_position, TOL_POSITION)
+    _check(errors, "vehicle_heading", sent.vehicle_heading,
+           received.vehicle_heading, TOL_HEADING)
+    _check(errors, "object_data", len(sent.object_data),
+           len(received.object_data))
+    for k, (a, b) in enumerate(zip(sent.object_data, received.object_data)):
+        name = f"object_data[{k}]."
+        _check(errors, name + "detection_time", a.detection_time,
+               b.detection_time)
+        _check(errors, name + "position", a.object_position,
+               b.object_position, TOL_OFFSET)
+        _check(errors, name + "velocity", a.object_velocity,
+               b.object_velocity, TOL_SPEED)
+        _check(errors, name + "heading", a.object_heading,
+               b.object_heading, TOL_HEADING)
+        _check(errors, name + "class", a.object_class, b.object_class)
+        _check(errors, name + "accuracy", a.recognition_accuracy,
+               b.recognition_accuracy)
 
 
 def _check_negotiation(errors, sent, received):

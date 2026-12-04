@@ -116,8 +116,9 @@ Outgoing `v2x_intf_msg/Recognition` messages should be published to
 
 `v2x_core.tools.fake_obu` echoes every message the bridge sends back to the
 bridge, as an OBU does for a received message. `v2v_msg_test` publishes
-Situation and Negotiation messages and checks the ones received on
-`/v2v/r_situation` and `/v2v/r_negotiation` field by field. Run each in its
+RecognitionEx, Situation and Negotiation messages and checks the ones
+received on `/v2v/r_recognition_ex`, `/v2v/r_situation` and
+`/v2v/r_negotiation` field by field. Run each in its
 own terminal with the workspace sourced:
 
 ```bash
@@ -127,7 +128,8 @@ ros2 run v2x_intf_pkg v2v_msg_test
 ```
 
 Each received message is logged as `match` or `MISMATCH: ...` with the
-round-trip time. Parameters such as `-p period:=0.5 -p other_vehicles:=7
+round-trip time. Parameters such as `-p period:=0.5 -p objects:=20
+-p other_vehicles:=7
 -p required_actions:=9 -p path_points:=20` change the load, and
 `-p send:=false` only receives (for a test between two OBUs).
 
