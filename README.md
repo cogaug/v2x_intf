@@ -37,18 +37,23 @@ source /opt/ros/<distro>/setup.bash
 python3 -m pip install 'pycrate>=0.8'
 ```
 
+Copy the licensed SAE ASN.1 modules into `v2x_core/asn1/` first (they are not
+in git; see [`v2x_core/README.md`](v2x_core/README.md)). The build installs
+them together with `v2x_core/asn1_itt/ITT-V2V.asn`.
+
 From the workspace root (the directory containing `src`), install dependencies
-and build the package:
+and build the message package and this package:
 
 ```bash
 cd ~/ros2_ws
 rosdep install --from-paths src --ignore-src -r -y
-colcon build --symlink-install --packages-select v2x_intf_pkg
+colcon build --symlink-install --packages-select v2x_intf_msg v2x_intf_pkg
 ```
 
 `--symlink-install` is useful during Python development because many source
 changes become available without copying the package again. Rebuild after
-changing package metadata, entry points, or installed resources.
+changing package metadata, entry points, or installed resources (including
+the `.asn` files when building without `--symlink-install`).
 
 After a successful build, source the workspace overlay:
 
@@ -106,6 +111,25 @@ ros2 topic echo /v2x/r_recognition
 Outgoing `v2x_intf_msg/Recognition` messages should be published to
 `/v2x/recognition`. Valid incoming UDP packets are decoded and published on
 `/v2x/r_recognition`.
+
+## Test the V2V topics without an OBU
+
+`v2x_core.tools.fake_obu` echoes every message the bridge sends back to the
+bridge, as an OBU does for a received message. `v2v_msg_test` publishes
+Situation and Negotiation messages and checks the ones received on
+`/v2v/r_situation` and `/v2v/r_negotiation` field by field. Run each in its
+own terminal with the workspace sourced:
+
+```bash
+python3 -m v2x_core.tools.fake_obu
+ros2 run v2x_intf_pkg v2x_intf_node
+ros2 run v2x_intf_pkg v2v_msg_test
+```
+
+Each received message is logged as `match` or `MISMATCH: ...` with the
+round-trip time. Parameters such as `-p period:=0.5 -p other_vehicles:=7
+-p required_actions:=9 -p path_points:=20` change the load, and
+`-p send:=false` only receives (for a test between two OBUs).
 
 If the node reports that the local address is already in use, stop the process
 using that UDP port or run the bridge with a different `--local-port` value.
