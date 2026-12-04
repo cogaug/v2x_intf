@@ -142,7 +142,7 @@ ros2 topic echo /v2x/r_custom_msg
 | offset | 크기 | 필드 |
 |---|---|---|
 | 0 | 2 | msg_id = `254` (기존 수신 식별용, 변경 없음) |
-| 2 | 2 | `msg_type` — `0x0000` 예약(무효), `0x0001` RecognitionEx, `0x0002` Situation, 이후 순서대로 |
+| 2 | 2 | `msg_type` — `0x0000` 예약(무효), `0x0001` RecognitionEx, `0x0002` Situation, `0x0003` Negotiation, 이후 순서대로 |
 | 4 | 1 | version (타입별, 1부터) |
 | 5 | 2 | body 길이 N — 데이터그램 나머지 길이와 **정확히 일치**해야 함 |
 | 7 | N | body (타입/버전별 형식) |
@@ -220,7 +220,33 @@ body 전체가 `v2x_core/asn1_itt/ITT-V2V.asn`의 `Situation` 타입 UPER 인코
 
 → 1000 B 기준 3대, 1400 B 기준 5대, 2000 B 기준 8대 (situation_s 1개면 2대 / 4대 / 7대). 경로를 짧게 보내면 그만큼 줄어듭니다 (점 하나 약 9.6 B). 크기 제한 검사는 하지 않으므로 큰 메시지는 OBU에서 거부될 수 있습니다.
 
-### 6.3 타입 추가 방법
+### 6.3 `0x0003` Negotiation (version 1)
+
+body 전체가 `ITT-V2V.asn`의 `Negotiation` 타입 UPER 인코딩입니다. ID·상태 범위와 경로 형식은 §6.2 Situation과 같습니다. 구현: `v2x_core/protocol/negotiation.py`.
+
+| ROS 필드 | ASN.1 | 단위 / 정보 없음 |
+|---|---|---|
+| `vehicle_id`, `Required.vehicle_id` | `VehicleID` 0~127 | 그대로, 범위 밖은 송신 오류 |
+| `vehicle_time` (int32[]) | `SEQUENCE OF Int32` | 그대로 (의미·길이 미정) |
+| `required_action` | `SEQUENCE (SIZE(0..127)) OF Required` | 128개 이상이면 송신 오류 |
+| `current_situation` | `CurrentSituation` 0~65535 | 그대로, 범위 밖은 송신 오류 |
+| `required_state` | `VehicleState` 0~7 | 같음 |
+| `required_target_path` | `PathPoints` (최대 20점, §6.2와 같음) | 21개 이상이면 송신 오류 |
+| `required_path_time` (float32) | `PathTime` | 0.01 s, 0~655.34 s, 음수 → 65535 (수신 시 `-1.0`) (단위: 초) |
+
+| 항목 | 값 |
+|---|---|
+| ROS 메시지 | `v2x_intf_msg/msg/Negotiation` (+ `Required`, `Path`) |
+| 송신 토픽 (구독) | `/v2v/negotiation` |
+| 수신 토픽 (발행) | `/v2v/r_negotiation` |
+
+크기 (ITT 헤더 포함, vehicle_time 7개): 기본 38 B, required_action 1개당 약 199 B (경로 20점).
+
+| target_path 점 수 | 20 | 10 | 5 | 0 |
+|---|---|---|---|---|
+| 2000 B 기준 최대 required_action | 9개 (1825 B) | 19개 | 36개 | 127개 (800 B) |
+
+### 6.4 타입 추가 방법
 
 1. `v2x_intf_msg/msg/`에 ROS 메시지 추가 + `CMakeLists.txt` 등록
 2. 코덱 클래스 작성 (`itt_custom.py` 또는 `situation.py`처럼 별도 모듈, ASN.1이면 `asn1_itt/`에 모듈 추가): `MSG_TYPE`, `VERSION`, `NAME`, `encode(data) -> body`, `decode(body, version) -> data`
@@ -249,6 +275,11 @@ body 전체가 `v2x_core/asn1_itt/ITT-V2V.asn`의 `Situation` 타입 UPER 인코
 | `v2x_core/protocol/situation.py` (신규) | Situation 데이터 클래스, 단위 변환, `SituationCodec` (`MSG_TYPE_SITUATION` = 0x0002) |
 | `v2x_intf_pkg/ros/situation_adapter.py` (신규) | `situation_from_ros` / `situation_to_ros` |
 | `v2x_intf_pkg/ros/bridge_node.py` | `/v2v/situation` 송신, `/v2v/r_situation` 발행 |
+| `v2x_core/asn1_itt/ITT-V2V.asn` | §6.3 `Negotiation`, `Required`, `CurrentSituation` 추가 |
+| `v2x_core/protocol/negotiation.py` (신규) | Negotiation 데이터 클래스, `NegotiationCodec` (`MSG_TYPE_NEGOTIATION` = 0x0003) |
+| `v2x_intf_pkg/ros/negotiation_adapter.py` (신규) | `negotiation_from_ros` / `negotiation_to_ros` |
+| `v2x_intf_pkg/ros/bridge_node.py` | `/v2v/negotiation` 송신, `/v2v/r_negotiation` 발행 |
+| `test/test_negotiation.py` (신규) | 왕복, 정보 없음, 127개, 범위 거부, 크기 |
 | `test/test_situation.py` (신규) | 왕복, 정보 없음, 양자화, 단위 경계, 크기, 거부 사례 |
 
 ## 8. 검증 상태
@@ -259,3 +290,4 @@ body 전체가 `v2x_core/asn1_itt/ITT-V2V.asn`의 `Situation` 타입 UPER 인코
 - **ROS 환경에서 실행은 미검증** (이 Mac에 rclpy 없음). WSL/ROS에서 `colcon build` 후 위 §5 명령으로 확인 필요.
 - §6 RecognitionEx: `pytest` (ROS 린트 3종 제외) **66 passed** (`test_itt_custom.py` 31개 포함). rclpy·메시지 클래스를 스텁으로 바꾼 브리지 점검에서 `/v2v/recognition_ex` 송신 → IFM(`ITTCustomMessage`, PSID `016792`) → 수신 → `/v2v/r_recognition_ex` 발행(heading 123.4625 유지, 정보 없음은 -1.0), lib 예시·미등록 타입·body 오류의 원본 전달 확인. 실제 ROS/`colcon build` 미검증.
 - §6.2 Situation: `pytest` (ROS 린트 3종 제외) **100 passed** (`test_situation.py` 34개 포함). 스텁 브리지 점검에서 `/v2v/situation` 송신 → IFM → 수신 → `/v2v/r_situation` 발행(값·정보 없음 -1.0/NaN 유지), Path 원소 3개는 송신 오류 로그 확인. 실제 ROS/`colcon build` 미검증.
+- §6.3 Negotiation: `pytest` (ROS 린트 3종 제외) **113 passed** (`test_negotiation.py` 13개 포함). 스텁 브리지 점검에서 `/v2v/negotiation` 송신 → IFM(msg_type `0x0003`) → 수신 → `/v2v/r_negotiation` 발행(값·`required_path_time` 정보 없음 -1.0 유지), `required_state` 8은 송신 오류 로그 확인. 같은 점검에서 Situation도 최신 범위(id 127, state/class 7, scenario 65535, 경로 20점)로 다시 확인. 실제 ROS/`colcon build`·OBU 송수신 미검증.

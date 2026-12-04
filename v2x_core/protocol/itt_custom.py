@@ -5,7 +5,7 @@ Every typed custom message starts with a common header (big-endian):
     offset size field
     0      2    msg_id   = 254 (ITTCustomMessage, used by receive dispatch)
     2      2    msg_type (0x0000 reserved; 0x0001 RecognitionEx;
-                          0x0002 Situation; ...)
+                          0x0002 Situation; 0x0003 Negotiation; ...)
     4      1    version  (per msg_type, starting at 1)
     5      2    body length N (must equal the rest of the datagram)
     7      N    body     (layout defined by msg_type/version)
@@ -30,6 +30,7 @@ MAX_BODY_LEN = 0xFFFF
 
 MSG_TYPE_RECOGNITION_EX = 0x0001
 MSG_TYPE_SITUATION = 0x0002
+MSG_TYPE_NEGOTIATION = 0x0003
 
 # Vehicle heading in 0.0125 degree units (same scale as SDSM object heading).
 HEADING_UNIT = 0.0125
