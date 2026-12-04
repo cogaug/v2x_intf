@@ -95,11 +95,17 @@ class V2XBridgeNode(Node):
 
     def _send_itt(self, codec, from_ros, message) -> None:
         try:
-            self._transport.send(self._v2xmsg.pack_ifm_message(
-                encode_typed(codec, from_ros(message)), "ITTCustomMessage"
-            ))
+            payload = encode_typed(codec, from_ros(message))
+            self._transport.send(
+                self._v2xmsg.pack_ifm_message(payload, "ITTCustomMessage")
+            )
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
             self.get_logger().error(f"Failed to send {codec.NAME}: {exc}")
+            return
+        self.get_logger().info(
+            f"Sent {codec.NAME} as ITTCustomMessage "
+            f"(msg_type 0x{codec.MSG_TYPE:04x}, {len(payload)} bytes)"
+        )
 
     def _proc_itt_custom(self, data: bytes) -> bool:
         """Publish a registered typed message; False to pass it raw."""
@@ -115,6 +121,10 @@ class V2XBridgeNode(Node):
         msg_type, value = typed
         publisher, to_ros = self._itt_outputs[msg_type]
         publisher.publish(to_ros(value))
+        self.get_logger().info(
+            f"Published {self._itt_codecs[msg_type].NAME} from "
+            f"ITTCustomMessage (msg_type 0x{msg_type:04x}, {len(data)} bytes)"
+        )
         return True
 
     def _send_recognition(self, message: Recognition) -> None:
@@ -129,6 +139,11 @@ class V2XBridgeNode(Node):
             )
         except (OSError, RuntimeError, TypeError, ValueError) as exc:
             self.get_logger().error(f"Failed to send Recognition: {exc}")
+            return
+        self.get_logger().info(
+            f"Sent Recognition as SensorDataSharingMessage "
+            f"({len(wave_message)} bytes)"
+        )
 
     def _send_custom(self, message: UInt8MultiArray) -> None:
         try:
