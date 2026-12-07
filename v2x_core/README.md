@@ -66,6 +66,19 @@ datagram: a 29-byte capture record header, an IEEE 1609.3 WSMP frame, IEEE
 FCS. `protocol/wsmp.py` unwraps these layers (signatures are not verified)
 and `tools/pcap_extract.py` summarizes or dumps the decoded messages:
 
+The 29-byte capture record header, at the start of the UDP payload (frame
+offset 42 in the Ethernet/IPv4 captures; WSMP starts at frame offset 71):
+
+| Offset | Size | Field | Byte order | Observed in 20261201-1237.pcap |
+|---|---|---|---|---|
+| 0 | 8 | default 0x00 (place of a UDP header) | - | always 0 |
+| 8 | 2 | RSSI 0 (int16, dBm) | little-endian | -98 to -46 |
+| 10 | 2 | RSSI 1 (int16, dBm) | little-endian | same as RSSI 0 |
+| 12 | 4 | PPPP (ProSe Per-Packet Priority) | little-endian | 4, 5, 1 |
+| 16 | 4 | source Layer-2 ID | big-endian | 24-bit; fixed 0x2571xx or random, changing within 5 min |
+| 20 | 4 | destination Layer-2 ID | big-endian | always 0x00FFFFFF (broadcast) |
+| 24 | 5 | Family ID | big-endian | always 1 |
+
 ```bash
 python3 -m v2x_core.tools.pcap_extract logs/20261201-1237.pcap --port 9001
 python3 -m v2x_core.tools.pcap_extract logs/20261201-1237.pcap --jsonl out.jsonl
