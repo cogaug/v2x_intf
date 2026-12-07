@@ -15,9 +15,14 @@ not verified.
 
 from dataclasses import dataclass
 
-# 28-byte record header written by the capture device, plus one 0x01 byte.
-# Bytes 8..11 look like two little-endian signed RSSI values (dBm); the rest
-# is not documented, so it is not interpreted here.
+# Capture record header (see v2x_core/README.md), not interpreted here:
+#   0..7   default 0x00 (place of a UDP header)
+#   8..9   RSSI 0, int16 little-endian (dBm)
+#   10..11 RSSI 1, int16 little-endian (dBm)
+#   12..15 PPPP (ProSe Per-Packet Priority), little-endian
+#   16..19 source Layer-2 ID, big-endian
+#   20..23 destination Layer-2 ID, big-endian (0x00FFFFFF = broadcast)
+#   24..28 Family ID, big-endian (1 in the field capture)
 CAPTURE_HEADER_LEN = 29
 
 WSMP_VERSION = 3
