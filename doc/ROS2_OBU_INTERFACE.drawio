@@ -1,0 +1,142 @@
+<mxfile host="Electron">
+  <diagram id="obu-ros2-interface" name="OBU-ROS2 인터페이스">
+    <mxGraphModel dx="1007" dy="868" grid="0" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="0" pageScale="1" pageWidth="1169" pageHeight="827" math="0" shadow="0" adaptiveColors="auto">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+        <mxCell id="title" parent="1" style="text;html=1;align=left;verticalAlign=middle;fontSize=20;fontStyle=1;" value="OBU ↔ ROS 2 인터페이스 구조 (v2x_intf)" vertex="1">
+          <mxGeometry height="30" width="920" x="40" as="geometry" />
+        </mxCell>
+        <mxCell id="app" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F4F7;strokeColor=#B8C0CC;fontColor=#1B1F24;fontSize=14;" value="ROS 2 응용 노드 &lt;small&gt;(v2x_intf_msg 메시지 사용)&lt;/small&gt;" vertex="1">
+          <mxGeometry height="44" width="920" x="40" y="40" as="geometry" />
+        </mxCell>
+        <mxCell id="topics" parent="1" style="swimlane;horizontal=0;startSize=40;whiteSpace=wrap;html=1;fillColor=#F7F8FA;strokeColor=#D5DAE1;fontColor=#1B1F24;fontSize=14;" value="ROS 2 토픽&lt;br&gt;&lt;small&gt;QoS depth 10&lt;/small&gt;" vertex="1">
+          <mxGeometry height="118" width="960" y="138" as="geometry" />
+        </mxCell>
+        <mxCell id="t1" parent="topics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="&lt;b&gt;SDSM&lt;/b&gt;&lt;br&gt;&lt;small&gt;v2x/recognition&lt;/small&gt;" vertex="1">
+          <mxGeometry height="88" width="125" x="60" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="t2" parent="topics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="&lt;b&gt;ITT 원본&lt;/b&gt;&lt;br&gt;&lt;small&gt;v2x/custom_msg&lt;/small&gt;" vertex="1">
+          <mxGeometry height="88" width="125" x="200" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="t3" parent="topics" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="&lt;b&gt;V2V 3종&lt;/b&gt;&lt;br&gt;&lt;small&gt;/v2v/recognition_ex&lt;br&gt;/v2v/situation&lt;br&gt;/v2v/negotiation&lt;/small&gt;" vertex="1">
+          <mxGeometry height="88" width="125" x="340" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="r1" parent="topics" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="&lt;b&gt;SDSM&lt;/b&gt;&lt;br&gt;&lt;small&gt;v2x/r_recognition&lt;/small&gt;" vertex="1">
+          <mxGeometry height="88" width="125" x="505" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="r2" parent="topics" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="&lt;b&gt;ITT 원본&lt;/b&gt;&lt;br&gt;&lt;small&gt;v2x/r_custom_msg&lt;/small&gt;" vertex="1">
+          <mxGeometry height="88" width="125" x="645" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="r3" parent="topics" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="&lt;b&gt;V2V 3종&lt;/b&gt;&lt;br&gt;&lt;small&gt;/v2v/r_recognition_ex&lt;br&gt;/v2v/r_situation&lt;br&gt;/v2v/r_negotiation&lt;/small&gt;" vertex="1">
+          <mxGeometry height="88" width="125" x="815" y="18" as="geometry" />
+        </mxCell>
+        <mxCell id="bridge" parent="1" style="swimlane;horizontal=0;startSize=40;whiteSpace=wrap;html=1;fillColor=#F7F8FA;strokeColor=#D5DAE1;fontColor=#1B1F24;fontSize=14;" value="v2x_intf_pkg · V2XBridgeNode&lt;br&gt;&lt;small&gt;v2x_core 코덱 포함&lt;/small&gt;" vertex="1">
+          <mxGeometry height="306" width="960" y="310" as="geometry" />
+        </mxCell>
+        <mxCell id="c1" parent="bridge" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="SDSM 인코딩&lt;br&gt;&lt;small&gt;J2735 UPER, ID 41&lt;/small&gt;" vertex="1">
+          <mxGeometry height="76" width="125" x="60" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="c2" parent="bridge" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="msg_id 검사&lt;br&gt;&lt;small&gt;254로 시작해야 송신&lt;/small&gt;" vertex="1">
+          <mxGeometry height="76" width="125" x="200" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="c3" parent="bridge" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="V2V 인코딩&lt;br&gt;&lt;small&gt;7B 헤더 + 본문&lt;br&gt;msg_type 1·2·3&lt;/small&gt;" vertex="1">
+          <mxGeometry height="76" width="125" x="340" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="d1" parent="bridge" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="SDSM 디코딩&lt;br&gt;&lt;small&gt;J2735 UPER&lt;/small&gt;" vertex="1">
+          <mxGeometry height="76" width="125" x="505" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="d2" parent="bridge" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="원본 바이트 발행&lt;br&gt;&lt;small&gt;UInt8MultiArray&lt;/small&gt;" vertex="1">
+          <mxGeometry height="76" width="125" x="645" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="d3" parent="bridge" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="V2V 디코딩&lt;br&gt;&lt;small&gt;msg_type 1·2·3&lt;/small&gt;" vertex="1">
+          <mxGeometry height="76" width="125" x="815" y="22" as="geometry" />
+        </mxCell>
+        <mxCell id="ifm" parent="bridge" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="IFM 0.7 텍스트 봉투 생성&lt;br&gt;&lt;small&gt;PSID: SDSM 8010 · ITT 016792&lt;/small&gt;" vertex="1">
+          <mxGeometry height="54" width="405" x="60" y="138" as="geometry" />
+        </mxCell>
+        <mxCell id="ident" parent="bridge" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="메시지 식별&lt;br&gt;&lt;small&gt;ID 254 확인 → SAE ID 스캔 · 식별 실패는 로그 후 폐기&lt;/small&gt;" vertex="1">
+          <mxGeometry height="54" width="435" x="505" y="138" as="geometry" />
+        </mxCell>
+        <mxCell id="utx" parent="bridge" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#EEF4FF;strokeColor=#9DB8F2;fontColor=#1B1F24;fontSize=14;" value="UdpTransport 송신" vertex="1">
+          <mxGeometry height="54" width="405" x="60" y="232" as="geometry" />
+        </mxCell>
+        <mxCell id="urx" parent="bridge" style="rounded=1;arcSize=10;whiteSpace=wrap;html=1;fillColor=#E7F6EC;strokeColor=#8BCB9F;fontColor=#1B1F24;fontSize=14;" value="UdpTransport 수신&lt;br&gt;&lt;small&gt;10 ms 폴링, 1회 최대 100개&lt;/small&gt;" vertex="1">
+          <mxGeometry height="54" width="435" x="505" y="232" as="geometry" />
+        </mxCell>
+        <mxCell id="e13" edge="1" parent="bridge" source="c1" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.1543;entryY=0;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ifm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e14" edge="1" parent="bridge" source="c2" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ifm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e15" edge="1" parent="bridge" source="c3" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.8457;entryY=0;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ifm">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e16" edge="1" parent="bridge" source="ident" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.1437;exitY=0;entryX=0.5;entryY=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" target="d1" value="ID 41">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e17" edge="1" parent="bridge" source="ident" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.8563;exitY=0;entryX=0.5;entryY=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" target="d3" value="ID 254">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e18" edge="1" parent="bridge" source="d3" style="edgeStyle=orthogonalEdgeStyle;html=1;dashed=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;verticalAlign=bottom;labelPlacement=auto;" target="d2" value="폴백">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e19" edge="1" parent="bridge" source="ifm" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="utx">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e20" edge="1" parent="bridge" source="urx" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="ident">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="obu" parent="1" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#F2F4F7;strokeColor=#B8C0CC;fontColor=#1B1F24;fontSize=14;" value="외부 OBU &lt;small&gt;(시험 시 fake_obu)&lt;/small&gt;" vertex="1">
+          <mxGeometry height="48" width="920" x="40" y="680" as="geometry" />
+        </mxCell>
+        <mxCell id="legend" parent="1" style="text;html=1;align=left;verticalAlign=middle;whiteSpace=wrap;fontSize=12;" value="파랑: 송신(ROS 2 → OBU) · 초록: 수신(OBU → ROS 2) · 점선: 헤더 오류·미등록 타입·디코딩 실패 시 원본으로 발행&lt;br&gt;포트는 기본값이며 --obu-ip, --obu-port, --local-port로 변경" vertex="1">
+          <mxGeometry height="42" width="920" x="40" y="738" as="geometry" />
+        </mxCell>
+        <mxCell id="e1" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.0897;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="t1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e2" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.2418;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="t2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e3" edge="1" parent="1" source="app" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.394;exitY=1;entryX=0.5;entryY=0;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="t3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e4" edge="1" parent="1" source="r1" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=0;entryX=0.5734;entryY=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="app">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e5" edge="1" parent="1" source="r2" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=0;entryX=0.7255;entryY=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="app">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e6" edge="1" parent="1" source="r3" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=0;entryX=0.9103;entryY=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="app">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e7" edge="1" parent="1" source="t1" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="c1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e8" edge="1" parent="1" source="t2" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="c2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e9" edge="1" parent="1" source="t3" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="c3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e10" edge="1" parent="1" source="d1" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="r1">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e11" edge="1" parent="1" source="d2" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="r2">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e12" edge="1" parent="1" source="d3" style="edgeStyle=orthogonalEdgeStyle;html=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;" target="r3">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e21" edge="1" parent="1" source="utx" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.5;exitY=1;entryX=0.2418;entryY=0;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" target="obu" value="UDP 127.0.0.1:1516 · IFM 텍스트">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+        <mxCell id="e22" edge="1" parent="1" source="obu" style="edgeStyle=orthogonalEdgeStyle;html=1;exitX=0.7418;exitY=0;entryX=0.5;entryY=1;labelBackgroundColor=default;defaultLabelBackgroundColor=page;labelPlacement=auto;" target="urx" value="UDP :5398 · 원시 바이너리">
+          <mxGeometry relative="1" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>
