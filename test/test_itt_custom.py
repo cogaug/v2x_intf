@@ -120,6 +120,9 @@ def test_typed_message_uses_custom_dispatch():
 @pytest.mark.parametrize("degrees, value", [
     (None, HEADING_UNAVAILABLE),
     (-1.0, HEADING_UNAVAILABLE),
+    (float("nan"), HEADING_UNAVAILABLE),
+    (float("inf"), HEADING_UNAVAILABLE),
+    (float("-inf"), HEADING_UNAVAILABLE),
     (0.0, 0),
     (90.0, 7200),
     (359.99, 28799),
