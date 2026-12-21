@@ -73,7 +73,7 @@ classDiagram
     Situation *-- "0..127" OtherVehicle : other_vehicles
     Situation *-- "*" SituationScene : situation_s
     OtherVehicle *-- "0..20" Path : other_vehicle_path
-    SituationScene ..> Path : 어댑터 기대(현재 float32[])
+    SituationScene *-- "0..20" Path : vehicle_taget_path
     Negotiation *-- "0..127" Required : required_action
     Required *-- "0..20" Path : required_target_path
 ```
@@ -84,15 +84,15 @@ classDiagram
 
 | 메시지 | 필드 | ROS 타입 | 제약 / 의미 |
 |---|---|---|---|
-| `Recognition` | `vehicle_id` | `int32` | `0 ~ 0xFFFFFFFF` → SDSM 4바이트 big-endian `sourceID` |
-| `Recognition` | `vehicle_time` | `int32[]` | **길이 7 필수** `[year, month, day, hour, minute, second, microsecond]` (밀리초 단위 전송) |
+| `Recognition` | `vehicle_id` | `int32` | `-2147483648 ~ 2147483647` → SDSM 4바이트 big-endian `sourceID` (같은 32비트, `0x80000000` 이상은 음수로 표시) |
+| `Recognition` | `vehicle_time` | `int32[]` | **길이 7 필수** `[year, month, day, hour, minute, second, microsecond]` (밀리초 단위 전송). 수신 시 시각 정보가 없으면 `0` 일곱 개 |
 | `Recognition` | `vehicle_position` | `float32[]` | **길이 2 필수** `[lat, lon]` (도, `-90~90` / `-180~180`) |
 | `RecognitionEx` | `vehicle_heading` | `float32` | 진북 `0°` 기준 시계방향 `0~360°`, 음수 = 정보 없음(`28800`), 분해능 `0.0125°` (`Recognition`에는 없음) |
 | `Recognition(Ex)` | `object_data` | `Object[]` | **1~256개 필수** (`0`개면 SDSM 인코딩 오류) |
-| `Object` | `detection_time` | `int32[]` | **길이 7 필수** (기준 `vehicle_time` 대비 `±1500 ms` 클램핑) |
+| `Object` | `detection_time` | `int32[]` | **길이 7 필수** (기준 `vehicle_time` 대비 `±1500 ms` 클램핑). 수신 시 시각 정보가 없으면 `0` 일곱 개 |
 | `Object` | `object_position` | `float32[]` | **길이 2 필수** `[offsetX, offsetY]` (m, `0.1 m` 단위, `±3276.7 m` 클램핑) |
-| `Object` | `object_velocity` | `float32` | 속도 (m/s, `0.02 m/s` 단위, 범위 밖은 `8191` unavailable) |
-| `Object` | `object_heading` | `float32` | 헤딩 (deg, `0.0125°` 단위, `% 360.0`) |
+| `Object` | `object_velocity` | `float32` | 속도 (m/s, `0.02 m/s` 단위, 음수/NaN/범위 밖 = 정보 없음(`8191`), 수신 시 `-1.0`) |
+| `Object` | `object_heading` | `float32` | 헤딩 (deg, `0~360°`, `0.0125°` 단위, 360 이상은 `% 360.0`, 음수/NaN = 정보 없음(`28800`), 수신 시 `-1.0`) |
 | `Object` | `object_class` | `int32` | `0`: unknown, `1`: vehicle, `2`: vru, `3`: animal (`0..3` 클램핑) |
 | `Object` | `recognition_accuracy` | `int32` | `0` (unknown) ~ `100` (%), `101` (unavailable) |
 
@@ -103,7 +103,7 @@ classDiagram
 | `Situation` | `vehicle_id` | `int32` | `0..127` (범위 밖 송신 오류) |
 | `Situation` | `vehicle_time` | `int32[]` | `SEQUENCE OF Int32` (의미·길이 TBD) |
 | `Situation` | `vehicle_position` | `float32[]` | **길이 2 필수** `[lat, lon]` (도) |
-| `Situation` | `vehicle_heading` | `float32[]` *(주의 §5)* | `.msg`는 배열이나 어댑터/테스트는 스칼라 `float32`로 처리 |
+| `Situation` | `vehicle_heading` | `float32` | deg (음수/NaN = 정보 없음) |
 | `Situation` | `vehicle_velocity` | `float32` | m/s (음수/NaN = 정보 없음, 최대 `163.8 m/s` 클램핑) |
 | `Situation` | `vehicle_acceleration` | `float32` | 종방향 m/s² (NaN = 정보 없음, 횡방향은 와이어 `2001` 고정) |
 | `Situation` | `vehicle_class` | `int32` | `0..7` |
@@ -119,7 +119,7 @@ classDiagram
 | `OtherVehicle` | `other_vehicle_state` | `int32` | `0..7` |
 | `OtherVehicle` | `other_vehicle_path` | `Path[]` | 최대 20점 |
 | `SituationScene` | `scenario_type` | `int32` | `0..65535` |
-| `SituationScene` | `vehicle_taget_path` | `float32[]` *(주의 §5)* | 필드명 오타(`taget`) + `.msg`는 `float32[]`이나 어댑터는 `Path[]`로 처리 |
+| `SituationScene` | `vehicle_taget_path` | `Path[]` | 최대 20점 (필드명 `taget`은 `target`의 오타이나 `.msg` 정의 그대로 사용) |
 | `Path` | `path` | `float32[]` | **길이 4 필수** `[x, y, v, dt]` (`x,y`: m, `v`: m/s, `dt`: s) |
 
 #### `Negotiation.msg` / `Required.msg`
@@ -133,7 +133,7 @@ classDiagram
 | `Required` | `vehicle_id` | `int32` | `0..127` |
 | `Required` | `required_state` | `int32` | `0..7` |
 | `Required` | `required_target_path` | `Path[]` | 최대 20점 |
-| `Required` | `required_path_time` | `float64` | 초(s), `0~655.34 s`, 음수/NaN → `65535` unavailable (수신 시 `-1.0`) |
+| `Required` | `required_path_time` | `float32` | 초(s), `0~655.34 s`, 음수/NaN → `65535` unavailable (수신 시 `-1.0`) |
 
 ---
 
@@ -175,7 +175,7 @@ flowchart TD
     L -->|예| C{"data[0:2] == 254?"}
     C -->|예| ITT{"7B 헤더 정상 &<br/>등록된 msg_type?"}
     ITT -->|예 & 디코드 성공| V2V["/v2v/r_recognition_ex<br/>/v2v/r_situation<br/>/v2v/r_negotiation 발행"]
-    ITT -->|헤더 오류 / 미등록 / 디코드 실패| RAW["v2x/r_custom_msg<br/>(원본 바이트 폴백 발행)"]
+    ITT -->|헤더 오류 / 미등록 / 디코드·발행 실패| RAW["v2x/r_custom_msg<br/>(원본 바이트 폴백 발행)"]
     C -->|아니오| SCAN["WAVE_MSG_IDS 오프셋 스캔<br/>+ UPER 길이 결정자 일치 검증"]
     SCAN -->|ID == 41 SDSM| SDSM["RecognitionCodec.decode<br/>→ v2x/r_recognition 발행"]
     SCAN -->|기타 SAE ID| IGN["현재 브리지 분기 없음 (무시)"]
@@ -211,7 +211,7 @@ flowchart TD
 |---|---|---|---|---|
 | 위도 / 경도 | `1e-7°` | 범위 밖 송신 오류 | `round(v / 1e-7)` | `val * 1e-7` |
 | 헤딩 (`heading`) | `0.0125°` (`0..28799`) | `28800` | `None` / `NaN` / `< 0` → `28800` | `-1.0` |
-| 속도 (`velocity`, `v`) | `0.02 m/s` (`0..8190`) | `8191` | `None` / `NaN` / `< 0` → `8191` (초과 시 `8190` 클램핑) | `-1.0` |
+| 속도 (`velocity`, `v`) | `0.02 m/s` (`0..8190`) | `8191` | `None` / `NaN` / `< 0` → `8191` (초과 시 `8190` 클램핑, 단 `object_velocity`는 `8191`) | `-1.0` |
 | 가속도 (`accel`) | `0.01 m/s²` (`-2000..2000`) | `2001` | `None` / `NaN` → `2001` (초과 시 `±20 m/s²` 클램핑) | `NaN` |
 | 경로 좌표 (`x, y`) | `0.01 m` (`±83.88 km`) | 범위 밖 송신 오류 | `round(v / 0.01)` | `val * 0.01` |
 | 경로 시간 (`dt`, `path_time`) | `0.01 s` (`0..65534`) | `65535` | `None` / `NaN` / `< 0` → `65535` | `-1.0` |
@@ -225,14 +225,21 @@ flowchart TD
 
 ---
 
-## 5. 두 레포 교차 검증에서 확인된 불일치 및 주의사항
+## 5. 두 레포 교차 검증 결과 및 주의사항
 
-`v2x_intf`의 기존 `pytest`는 `rclpy`/메시지 스텁 기반으로만 검증되었으며, 실제 `v2x_intf_msg` 레포지토리와 대조한 결과 아래 **빌드·런타임 불일치 3건**과 **메타데이터/정밀도 주의사항 2건**이 확인되었습니다.
+`v2x_intf_msg` 커밋 `e41b9ce` 기준으로 두 레포의 메시지 정의와 어댑터는 일치합니다. 다만 `v2x_intf`의 `pytest`는 `rclpy`/메시지 스텁 기반이므로, 실제 ROS 2 환경의 `colcon build`와 토픽 왕복 검증은 아직 필요합니다.
 
-| # | 구분 | 위치 | 불일치 / 주의 내용 | 영향 |
+### 5.1 해결된 불일치
+
+아래 3건은 `v2x_intf_msg` 커밋 `e07b455`에서 수정되었습니다.
+
+- `CMakeLists.txt`: `rosidl_generate_interfaces()` 목록에 누락되었던 `msg/Path.msg` 추가
+- `Situation.msg`: `vehicle_heading`을 `float32[]`에서 `float32`로 변경
+- `SituationScene.msg`: `vehicle_taget_path`를 `float32[]`에서 `v2x_intf_msg/Path[]`로 변경
+
+### 5.2 남은 주의사항
+
+| # | 구분 | 위치 | 주의 내용 | 영향 |
 |---:|---|---|---|---|
-| 1 | **빌드 오류** | `v2x_intf_msg/CMakeLists.txt` (15~24행) | `msg/Path.msg` 파일은 존재하나 `rosidl_generate_interfaces()` 목록에서 **누락**됨 | `Situation`, `OtherVehicle`, `Required`가 `v2x_intf_msg/Path[]`를 참조해 `colcon build` 실패 |
-| 2 | **런타임 오류** | `v2x_intf_msg/msg/Situation.msg` (4행) vs [situation_adapter.py](../v2x_intf_pkg/ros/situation_adapter.py) (27, 100행) | `.msg`는 `float32[] vehicle_heading`(배열)이나, 어댑터와 [V2VMsgTest.py](../v2x_intf_pkg/V2VMsgTest.py) (222행)는 **스칼라 `float32`**로 처리 | `math.isnan(list)` `TypeError` 및 ROS 메시지 생성 시 타입 검증 실패 |
-| 3 | **런타임 오류** | `v2x_intf_msg/msg/SituationScene.msg` (2행) vs [situation_adapter.py](../v2x_intf_pkg/ros/situation_adapter.py) (40, 123행) | `.msg`는 `float32[] vehicle_taget_path`이나, 어댑터와 [V2VMsgTest.py](../v2x_intf_pkg/V2VMsgTest.py) (244행)는 `v2x_intf_msg/Path[]`로 처리 (`item.path` 접근) | 송신 시 `AttributeError`, 수신 시 타입 불일치 |
-| 4 | **패키지 설정** | `v2x_intf_msg/package.xml` (16행) | `rosidl_default_runtime`이 `<build_depend>`로 선언됨 (ROS 2 표준은 `<exec_depend>`) | 배포/의존성 해결 시 런타임 의존성 누락 가능 |
-| 5 | **정밀도 · 설정** | `Recognition.msg`, `Required.msg`, [v2xmsg.py](../v2x_core/protocol/v2xmsg.py) | ① 위경도가 `float32`라 SAE `1e-7°` 대비 약 `1e-5°`(약 1 m) 오차 발생 ② IFM `TxMode` 기본값 `ALT` vs `v2x_intf_lib`의 `CONT` (OBU 실단말 확인 필요) ③ `Required.required_path_time`은 `float64` (`ITT_CUSTOM_MESSAGE.md`에는 `float32`로 기재) | 측위 정밀도 및 실 OBU 연동 시 확인 필요 |
+| 1 | **패키지 설정** | `v2x_intf_msg/package.xml` (16행) | `rosidl_default_runtime`이 `<build_depend>`로 선언됨 (ROS 2 표준은 `<exec_depend>`) | 배포/의존성 해결 시 런타임 의존성 누락 가능 |
+| 2 | **정밀도 · 설정** | `Recognition.msg` 등 위치 필드, [v2xmsg.py](../v2x_core/protocol/v2xmsg.py) | ① 위경도가 `float32`라 국내 좌표에서 표현 간격이 위도 약 0.42 m, 경도 약 0.67 m (SAE 분해능은 `1e-7°`, 약 1 cm) ② IFM `TxMode` 기본값 `ALT` vs `v2x_intf_lib`의 `CONT` (OBU 실단말 확인 필요) | 측위 정밀도 및 실 OBU 연동 시 확인 필요 |

@@ -36,7 +36,13 @@ from v2x_intf_pkg.ros.situation_adapter import (
 
 
 class V2XBridgeNode(Node):
-    """Publish received V2X packets and transmit subscribed ROS messages."""
+    """Publish received V2X packets and transmit subscribed ROS messages.
+
+    An exception that leaves a callback ends rclpy.spin() and so the node.
+    The callbacks therefore catch Exception, not a list of types: one bad
+    message is logged and dropped, whatever the codec or rclpy raises (e.g.
+    OverflowError for inf, AssertionError from a ROS message setter).
+    """
 
     def __init__(self, remote_host: str, remote_port: int, local_port: int):
         super().__init__("v2x_bridge")
@@ -99,8 +105,8 @@ class V2XBridgeNode(Node):
             self._transport.send(
                 self._v2xmsg.pack_ifm_message(payload, "ITTCustomMessage")
             )
-        except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            self.get_logger().error(f"Failed to send {codec.NAME}: {exc}")
+        except Exception as exc:
+            self.get_logger().error(f"Failed to send {codec.NAME}: {exc!r}")
             return
         self.get_logger().info(
             f"Sent {codec.NAME} as ITTCustomMessage "
@@ -111,16 +117,16 @@ class V2XBridgeNode(Node):
         """Publish a registered typed message; False to pass it raw."""
         try:
             typed = decode_typed(data, self._itt_codecs)
-        except (RuntimeError, TypeError, ValueError) as exc:
+            if typed is None:
+                return False
+            msg_type, value = typed
+            publisher, to_ros = self._itt_outputs[msg_type]
+            publisher.publish(to_ros(value))
+        except Exception as exc:
             self.get_logger().error(
-                f"Failed to decode typed ITTCustomMessage: {exc}"
+                f"Failed to publish typed ITTCustomMessage: {exc!r}"
             )
             return False
-        if typed is None:
-            return False
-        msg_type, value = typed
-        publisher, to_ros = self._itt_outputs[msg_type]
-        publisher.publish(to_ros(value))
         self.get_logger().info(
             f"Published {self._itt_codecs[msg_type].NAME} from "
             f"ITTCustomMessage (msg_type 0x{msg_type:04x}, {len(data)} bytes)"
@@ -137,8 +143,8 @@ class V2XBridgeNode(Node):
                     wave_message, "SensorDataSharingMessage"
                 )
             )
-        except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            self.get_logger().error(f"Failed to send Recognition: {exc}")
+        except Exception as exc:
+            self.get_logger().error(f"Failed to send Recognition: {exc!r}")
             return
         self.get_logger().info(
             f"Sent Recognition as SensorDataSharingMessage "
@@ -158,8 +164,8 @@ class V2XBridgeNode(Node):
             self._transport.send(
                 self._v2xmsg.pack_ifm_message(payload, "ITTCustomMessage")
             )
-        except (OSError, RuntimeError, TypeError, ValueError) as exc:
-            self.get_logger().error(f"Failed to send ITTCustomMessage: {exc}")
+        except Exception as exc:
+            self.get_logger().error(f"Failed to send ITTCustomMessage: {exc!r}")
 
     def _proc_v2x_msg(self, msg_id: int, msg_name: str, data: bytes) -> None:
         if msg_id is None:
@@ -183,9 +189,9 @@ class V2XBridgeNode(Node):
                 self.get_logger().info(
                     f"Published Recognition from V2X Msg ID {msg_id} ({msg_name})"
                 )
-            except (RuntimeError, TypeError, ValueError) as exc:
+            except Exception as exc:
                 self.get_logger().error(
-                    f"Failed to decode Recognition message: {exc}"
+                    f"Failed to decode Recognition message: {exc!r}"
                 )
 
     def _receive_packets(self) -> None:
@@ -197,8 +203,10 @@ class V2XBridgeNode(Node):
                     return
                 self._v2xmsg.on_message(data, self._proc_v2x_msg)
 
-            except (OSError, RuntimeError, TypeError, ValueError) as exc:
-                self.get_logger().error(f"Discarded invalid V2X packet: {exc}")
+            except Exception as exc:
+                self.get_logger().error(
+                    f"Discarded invalid V2X packet: {exc!r}"
+                )
 
     def destroy_node(self):
         self._transport.close()

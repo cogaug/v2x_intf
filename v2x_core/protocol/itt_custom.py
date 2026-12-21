@@ -18,6 +18,7 @@ encode(data) -> body and decode(body, version) -> data, then register it in
 the receiver (see v2x_intf_pkg.ros.bridge_node).
 """
 
+import math
 import struct
 from dataclasses import replace
 from typing import Mapping, Optional, Tuple
@@ -95,8 +96,8 @@ def decode_typed(
 
 
 def encode_heading(heading: Optional[float]) -> int:
-    """Degrees (north 0, clockwise) to 0.0125 units; None/negative = n/a."""
-    if heading is None or heading < 0:
+    """Degrees (north 0, clockwise) to 0.0125 units; None/NaN/inf/negative = n/a."""
+    if heading is None or not math.isfinite(heading) or heading < 0:
         return HEADING_UNAVAILABLE
     return min(round((float(heading) % 360.0) / HEADING_UNIT), HEADING_MAX)
 

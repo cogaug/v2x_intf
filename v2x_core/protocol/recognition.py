@@ -1,23 +1,30 @@
 """ROS-independent recognition data and J3224 SDSM conversion."""
 
 import datetime
+import math
 from dataclasses import dataclass
 from typing import List, Optional, Tuple
 
+from v2x_core.protocol.itt_custom import decode_heading, encode_heading
 from v2x_core.protocol.saej2735 import SaeJ2735Codec
 
 _EQUIPMENT_TYPES = ("unknown", "rsu", "obu", "vru")
 _OBJECT_TYPES = ("unknown", "vehicle", "vru", "animal")
+_SPEED_UNIT = 0.02  # m/s
+_SPEED_MAX = 8190
+_SPEED_UNAVAILABLE = 8191
 
 
 @dataclass
 class DetectedObjectData:
     """Transport-neutral description of one detected object."""
 
-    detection_time: datetime.datetime
+    # None = unavailable. Only decode() returns a None time: SDSM needs the
+    # detection time, so encode() rejects it.
+    detection_time: Optional[datetime.datetime]
     position: Tuple[float, float]
-    velocity: float
-    heading: float
+    velocity: Optional[float]
+    heading: Optional[float]
     object_class: int
     confidence: int
 
@@ -27,7 +34,7 @@ class RecognitionData:
     """Transport-neutral recognition message used by the SDSM codec."""
 
     source_id: int
-    timestamp: datetime.datetime
+    timestamp: Optional[datetime.datetime]  # None = unavailable (decode only)
     position: Tuple[float, float]
     objects: List[DetectedObjectData]
     # Sending vehicle heading in degrees (north 0, clockwise), None = n/a.
@@ -61,6 +68,9 @@ class RecognitionCodec:
             raise ValueError("J3224 SDSM requires between 1 and 256 objects")
         if not 0 <= int(message.source_id) <= 0xFFFFFFFF:
             raise ValueError("source_id must fit in the four-byte SDSM sourceID")
+        if message.timestamp is None:
+            raise ValueError("timestamp is required")
+        self._check_finite(message.position, "position")
 
         latitude = round(float(message.position[0]) * 10_000_000)
         longitude = round(float(message.position[1]) * 10_000_000)
@@ -100,14 +110,14 @@ class RecognitionCodec:
         }
 
     def _encode_object(self, source, index, base_time):
+        if source.detection_time is None:
+            raise ValueError(f"objects[{index}] detection_time is required")
+        # SDSM has no "unavailable" position, so the object cannot be sent.
+        self._check_finite(source.position, f"objects[{index}] position")
         offset_ms = round(
             (source.detection_time - base_time).total_seconds() * 1000
         )
         object_class = self._clamp(int(source.object_class), 0, 3)
-        speed = round(float(source.velocity) / 0.02)
-        if not 0 <= speed <= 8190:
-            speed = 8191
-        heading = min(round((float(source.heading) % 360.0) / 0.0125), 28799)
         return {
             "detObjCommon": {
                 "objType": _OBJECT_TYPES[object_class],
@@ -127,9 +137,9 @@ class RecognitionCodec:
                     "pos": "unavailable",
                     "elevation": "unavailable",
                 },
-                "speed": speed,
+                "speed": self._encode_speed(source.velocity),
                 "speedConfidence": "unavailable",
-                "heading": heading,
+                "heading": encode_heading(source.heading),
                 "headingConf": "unavailable",
             }
         }
@@ -143,29 +153,26 @@ class RecognitionCodec:
         else:
             raise TypeError("SDSM must be encoded bytes or a decoded dictionary")
 
-        stamp = sdsm["sDSMTimeStamp"]
-        timestamp = datetime.datetime(
-            stamp.get("year", 0),
-            stamp.get("month", 0),
-            stamp.get("day", 0),
-            stamp.get("hour", 0),
-            stamp.get("minute", 0),
-            stamp.get("second", 0) // 1000,
-            (stamp.get("second", 0) % 1000) * 1000,
-        )
+        timestamp = self._decode_timestamp(sdsm["sDSMTimeStamp"])
         objects = []
         for entry in sdsm["objects"]:
             item = entry["detObjCommon"]
             objects.append(DetectedObjectData(
-                detection_time=timestamp + datetime.timedelta(
-                    milliseconds=item["measurementTime"]
+                detection_time=(
+                    None if timestamp is None
+                    else timestamp + datetime.timedelta(
+                        milliseconds=item["measurementTime"]
+                    )
                 ),
                 position=(
                     item["pos"]["offsetX"] / 10.0,
                     item["pos"]["offsetY"] / 10.0,
                 ),
-                velocity=item["speed"] * 0.02,
-                heading=item["heading"] * 0.0125,
+                velocity=(
+                    None if item["speed"] == _SPEED_UNAVAILABLE
+                    else item["speed"] * _SPEED_UNIT
+                ),
+                heading=decode_heading(item["heading"]),
                 object_class=_OBJECT_TYPES.index(item["objType"]),
                 confidence=item["objTypeCfd"],
             ))
@@ -179,6 +186,38 @@ class RecognitionCodec:
             ),
             objects=objects,
         )
+
+    @staticmethod
+    def _decode_timestamp(stamp: dict) -> Optional[datetime.datetime]:
+        """Return the DDateTime, or None unless it is a complete, valid time.
+
+        Every DDateTime field is OPTIONAL and has "unavailable" values (year,
+        month, day 0; hour 31; minute 60; second 65535). A leap second
+        (60000..60999 ms) becomes the first second of the next minute.
+        """
+        fields = [
+            stamp.get(name)
+            for name in ("year", "month", "day", "hour", "minute", "second")
+        ]
+        if None in fields or fields[-1] > 60999:
+            return None
+        try:
+            minute = datetime.datetime(*fields[:-1])
+        except ValueError:
+            return None
+        return minute + datetime.timedelta(milliseconds=fields[-1])
+
+    @staticmethod
+    def _encode_speed(value: Optional[float]) -> int:
+        if value is None or not math.isfinite(value):
+            return _SPEED_UNAVAILABLE
+        speed = round(float(value) / _SPEED_UNIT)
+        return speed if 0 <= speed <= _SPEED_MAX else _SPEED_UNAVAILABLE
+
+    @staticmethod
+    def _check_finite(position, name: str) -> None:
+        if not all(math.isfinite(value) for value in position):
+            raise ValueError(f"{name} must be finite: {tuple(position)}")
 
     @staticmethod
     def _clamp(value: int, minimum: int, maximum: int) -> int:
